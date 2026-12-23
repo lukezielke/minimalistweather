@@ -1,303 +1,107 @@
-import 'package:flutter/material.dart';
-import 'package:MinimalWeather/models/weathercode.dart';
+import '../models/weathercode.dart';
 
-var weathercodes = {
-  "0": {
-    "day": {
-      "description": "Sunny",
-      "image": "assets/images/clear-day.png"
-    },
-    "night": {
-      "description": "Clear",
-      "image": "assets/images/clear-night.png"
-    }
-  },
-  "1": {
-    "day": {
-      "description": "Mainly Sunny",
-      "image": "assets/images/clear-day.png"
-    },
-    "night": {
-      "description": "Mainly Clear",
-      "image": "assets/images/clear-night.png"
-    }
-  },
-  "2": {
-    "day": {
-      "description": "Partly Cloudy",
-      "image": "assets/images/partly-cloudy-day.png"
-    },
-    "night": {
-      "description": "Partly Cloudy",
-      "image": "assets/images/partly-cloudy-night.png"
-    }
-  },
-  "3": {
-    "day": {
-      "description": "Cloudy",
-      "image": "assets/images/cloudy.png"
-    },
-    "night": {
-      "description": "Cloudy",
-      "image": "assets/images/cloudy.png"
-    }
-  },
-  "45": {
-    "day": {
-      "description": "Foggy",
-      "image": "assets/images/fog-day.png"
-    },
-    "night": {
-      "description": "Foggy",
-      "image": "assets/images/fog-night.png"
-    }
-  },
-  "48": {
-    "day": {
-      "description": "Rime Fog",
-      "image": "assets/images/fog-day.png"
-    },
-    "night": {
-      "description": "Rime Fog",
-      "image": "assets/images/fog-night.png"
-    }
-  },
-  "51": {
-    "day": {
-      "description": "Light Drizzle",
-      "image": "assets/images/drizzle.png"
-    },
-    "night": {
-      "description": "Light Drizzle",
-      "image": "assets/images/drizzle.png"
-    }
-  },
-  "53": {
-    "day": {
-      "description": "Drizzle",
-      "image": "assets/images/drizzle.png"
-    },
-    "night": {
-      "description": "Drizzle",
-      "image": "assets/images/drizzle.png"
-    }
-  },
-  "55": {
-    "day": {
-      "description": "Heavy Drizzle",
-      "image": "assets/images/extreme-drizzle.png"
-    },
-    "night": {
-      "description": "Heavy Drizzle",
-      "image": "assets/images/extreme-drizzle.png"
-    }
-  },
-  "56": {
-    "day": {
-      "description": "Light Freezing Drizzle",
-      "image": "assets/images/sleet.png"
-    },
-    "night": {
-      "description": "Light Freezing Drizzle",
-      "image": "assets/images/sleet.png"
-    }
-  },
-  "57": {
-    "day": {
-      "description": "Freezing Drizzle",
-      "image": "assets/images/sleet.png"
-    },
-    "night": {
-      "description": "Freezing Drizzle",
-      "image": "assets/images/sleet.png"
-    }
-  },
-  "61": {
-    "day": {
-      "description": "Light Rain",
-      "image": "assets/images/rain.png"
-    },
-    "night": {
-      "description": "Light Rain",
-      "image": "assets/images/rain.png"
-    }
-  },
-  "63": {
-    "day": {
-      "description": "Rain",
-      "image": "assets/images/rain.png"
-    },
-    "night": {
-      "description": "Rain",
-      "image": "assets/images/rain.png"
-    }
-  },
-  "65": {
-    "day": {
-      "description": "Heavy Rain",
-      "image": "assets/images/extreme-rain.png"
-    },
-    "night": {
-      "description": "Heavy Rain",
-      "image": "assets/images/extreme-night-rain.png"
-    }
-  },
-  "66": {
-    "day": {
-      "description": "Freezing Rain",
-      "image": "assets/images/extreme-sleet.png"
-    },
-    "night": {
-      "description": "Freezing Rain",
-      "image": "assets/images/extreme-night-sleet.png"
-    }
-  },
-  "67": {
-    "day": {
-      "description": "Freezing Rain",
-      "image": "assets/images/extreme-sleet.png"
-    },
-    "night": {
-      "description": "Freezing Rain",
-      "image": "assets/images/extreme-night-sleet.png"
-    }
-  },
-  "71": {
-    "day": {
-      "description": "Light Snow",
-      "image": "assets/images/snow.png"
-    },
-    "night": {
-      "description": "Light Snow",
-      "image": "assets/images/snow.png"
-    }
-  },
-  "73": {
-    "day": {
-      "description": "Snow",
-      "image": "assets/images/snow.png"
-    },
-    "night": {
-      "description": "Snow",
-      "image": "assets/images/snow.png"
-    }
-  },
-  "75": {
-    "day": {
-      "description": "Heavy Snow",
-      "image": "assets/images/extreme-snow.png"
-    },
-    "night": {
-      "description": "Heavy Snow",
-      "image": "assets/images/extreme-night-snow.png"
-    }
-  },
-  "77": {
-    "day": {
-      "description": "Snow Grains",
-      "image": "assets/images/extreme-snow.png"
-    },
-    "night": {
-      "description": "Snow Grains",
-      "image": "assets/images/extreme-night-snow.png"
-    }
-  },
-  "80": {
-    "day": {
-      "description": "Light Showers",
-      "image": "assets/images/rain.png"
-    },
-    "night": {
-      "description": "Light Showers",
-      "image": "assets/images/rain.png"
-    }
-  },
-  "81": {
-    "day": {
-      "description": "Showers",
-      "image": "assets/images/rain.png"
-    },
-    "night": {
-      "description": "Showers",
-      "image": "assets/images/rain.png"
-    }
-  },
-  "82": {
-    "day": {
-      "description": "Heavy Showers",
-      "image": "assets/images/extreme-rain.png"
-    },
-    "night": {
-      "description": "Heavy Showers",
-      "image": "assets/images/extreme-night-rain.png"
-    }
-  },
-  "85": {
-    "day": {
-      "description": "Snow Showers",
-      "image": "assets/images/snow.png"
-    },
-    "night": {
-      "description": "Snow Showers",
-      "image": "assets/images/snow.png"
-    }
-  },
-  "86": {
-    "day": {
-      "description": "Snow Showers",
-      "image": "assets/images/snow.png"
-    },
-    "night": {
-      "description": "Snow Showers",
-      "image": "assets/images/snow.png"
-    }
-  },
-  "95": {
-    "day": {
-      "description": "Thunderstorm",
-      "image": "assets/images/thunderstorms.png"
-    },
-    "night": {
-      "description": "Thunderstorm",
-      "image": "assets/images/thunderstorms-night.png"
-    }
-  },
-  "96": {
-    "day": {
-      "description": "Thunderstorm With Hail",
-      "image": "assets/images/thunderstorms-extreme-snow.png"
-    },
-    "night": {
-      "description": "Thunderstorm With Hail",
-      "image": "assets/images/thunderstorms-night-extreme-snow.png"
-    }
-  },
-  "99": {
-    "day": {
-      "description": "Thunderstorm With Hail",
-      "image": "assets/images/thunderstorms-extreme-snow.png"
-    },
-    "night": {
-      "description": "Thunderstorm With Hail",
-      "image": "assets/images/thunderstorms-night-extreme-snow.png"
-    }
-  }
-};
-
-class WeathercodeCoverter {
-  Weathercode convertWeathercode(int weathercode, int is_day) {
-    var dt = DateTime.now();
-    var daytime = "";
-    if (is_day == 1) {
-      daytime = "day";
-    }
-    else {
-      daytime = "night";
-    }
-
-    return Weathercode(
-      text: weathercodes[weathercode.toString()]![daytime]!["description"].toString(),
-      imagepath: weathercodes[weathercode.toString()]![daytime]!["image"].toString(),
-    );
-  }
+/// Returns the description and image for a WMO weather interpretation code.
+///
+/// See https://open-meteo.com/en/docs#weather_variable_documentation.
+Weathercode convertWeathercode(int code, {bool isDay = true}) {
+  final condition = _conditions[code]!;
+  final image = isDay
+      ? condition.image
+      : condition.nightImage ?? condition.image;
+  return Weathercode(
+    text: isDay ? condition.text : condition.nightText ?? condition.text,
+    imagepath: 'assets/images/$image.png',
+  );
 }
+
+class _Condition {
+  const _Condition(this.text, this.image, {this.nightText, this.nightImage});
+
+  final String text;
+  final String image;
+
+  /// Only set where they differ from the day.
+  final String? nightText;
+  final String? nightImage;
+}
+
+const _conditions = {
+  0: _Condition(
+    'Sunny',
+    'clear-day',
+    nightText: 'Clear',
+    nightImage: 'clear-night',
+  ),
+  1: _Condition(
+    'Mainly Sunny',
+    'clear-day',
+    nightText: 'Mainly Clear',
+    nightImage: 'clear-night',
+  ),
+  2: _Condition(
+    'Partly Cloudy',
+    'partly-cloudy-day',
+    nightImage: 'partly-cloudy-night',
+  ),
+  3: _Condition('Cloudy', 'cloudy'),
+  45: _Condition('Foggy', 'fog-day', nightImage: 'fog-night'),
+  48: _Condition('Rime Fog', 'fog-day', nightImage: 'fog-night'),
+  51: _Condition('Light Drizzle', 'drizzle'),
+  53: _Condition('Drizzle', 'drizzle'),
+  55: _Condition('Heavy Drizzle', 'extreme-drizzle'),
+  56: _Condition('Light Freezing Drizzle', 'sleet'),
+  57: _Condition('Freezing Drizzle', 'sleet'),
+  61: _Condition('Light Rain', 'rain'),
+  63: _Condition('Rain', 'rain'),
+  65: _Condition(
+    'Heavy Rain',
+    'extreme-rain',
+    nightImage: 'extreme-night-rain',
+  ),
+  66: _Condition(
+    'Freezing Rain',
+    'extreme-sleet',
+    nightImage: 'extreme-night-sleet',
+  ),
+  67: _Condition(
+    'Freezing Rain',
+    'extreme-sleet',
+    nightImage: 'extreme-night-sleet',
+  ),
+  71: _Condition('Light Snow', 'snow'),
+  73: _Condition('Snow', 'snow'),
+  75: _Condition(
+    'Heavy Snow',
+    'extreme-snow',
+    nightImage: 'extreme-night-snow',
+  ),
+  77: _Condition(
+    'Snow Grains',
+    'extreme-snow',
+    nightImage: 'extreme-night-snow',
+  ),
+  80: _Condition('Light Showers', 'rain'),
+  81: _Condition('Showers', 'rain'),
+  82: _Condition(
+    'Heavy Showers',
+    'extreme-rain',
+    nightImage: 'extreme-night-rain',
+  ),
+  85: _Condition('Snow Showers', 'snow'),
+  86: _Condition('Snow Showers', 'snow'),
+  95: _Condition(
+    'Thunderstorm',
+    'thunderstorms',
+    nightImage: 'thunderstorms-night',
+  ),
+  96: _Condition(
+    'Thunderstorm With Hail',
+    'thunderstorms-extreme-snow',
+    nightImage: 'thunderstorms-night-extreme-snow',
+  ),
+  99: _Condition(
+    'Thunderstorm With Hail',
+    'thunderstorms-extreme-snow',
+    nightImage: 'thunderstorms-night-extreme-snow',
+  ),
+};

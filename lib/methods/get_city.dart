@@ -1,22 +1,18 @@
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:MinimalWeather/methods/get_position.dart';
 
-import '../models/city.dart';
-
-class GetCity {
-  Future<City> getCity() async{
-    Position currentPosition = await GetPosition().getCurrentPosition();
-    List<Placemark> placemarks = await placemarkFromCoordinates(
-        currentPosition.latitude, currentPosition.longitude);
-
-    Placemark place = placemarks[0];
-    var cityName = place.locality!;
-    return City(
-      city: cityName,
-      latitude: currentPosition.latitude,
-      longitude: currentPosition.longitude,
-    );
-  }
+/// Returns the name of the city at [position], or of the surrounding region
+/// for places that don't belong to a city.
+Future<String> getCity(Position position) async {
+  final placemarks = await Geocoding().placemarkFromCoordinates(
+    position.latitude,
+    position.longitude,
+  );
+  final place = placemarks.firstOrNull;
+  final names = [
+    place?.locality,
+    place?.subAdministrativeArea,
+    place?.administrativeArea,
+  ];
+  return names.nonNulls.firstWhere((name) => name.isNotEmpty, orElse: () => '');
 }
-

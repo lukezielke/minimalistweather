@@ -1,42 +1,82 @@
-import 'dart:async';
+import 'package:minimal_weather/models/place.dart';
+import 'package:minimal_weather/models/weather.dart';
 
-import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
-/// Leaves font downloads pending, so widget tests run offline with the test
-/// font.
-void disableFontDownloads() {
-  GoogleFonts.config.httpClient = MockClient(
-    (_) => Completer<http.Response>().future,
-  );
-}
+const vienna = Place(
+  id: 1,
+  name: 'Vienna',
+  region: 'Austria',
+  latitude: 48.2,
+  longitude: 16.4,
+);
+const tokyo = Place(
+  id: 2,
+  name: 'Tokyo',
+  region: 'Japan',
+  latitude: 35.7,
+  longitude: 139.7,
+);
 
 /// An Open-Meteo response with seven days of data, starting at [today].
-Map<String, dynamic> weatherJson(DateTime today) {
-  DateTime day(int i, [int hour = 0, int minute = 0]) =>
-      DateTime(today.year, today.month, today.day + i, hour, minute);
+///
+/// It is cloudy and 10 degrees unless [codes] or [temperatures] say otherwise.
+/// They are keyed by the hours since the start of [today]. The sun is up from
+/// 8 to 16.
+Map<String, dynamic> weatherJson(
+  DateTime today, {
+  Duration utcOffset = Duration.zero,
+  Map<int, int> codes = const {},
+  int otherCode = 3,
+  Map<int, double> temperatures = const {},
+  Map<int, int> dailyCodes = const {},
+  double feelsLike = 8,
+  double windSpeed = 12,
+  double uvIndex = 0.8,
+  double precipitation = 1.2,
+}) {
+  final midnight = DateTime.utc(today.year, today.month, today.day);
   String iso(DateTime time) => time.toIso8601String().substring(0, 16);
+  String at(int day, int hour, [int minute = 0]) =>
+      iso(midnight.add(Duration(days: day, hours: hour, minutes: minute)));
+  List<T> hourly<T>(T Function(int i) value) => List.generate(168, value);
+  List<T> daily<T>(T Function(int i) value) => List.generate(7, value);
 
   return {
-    'hourly': {
-      'time': [for (var i = 0; i < 168; i++) iso(day(0, i))],
-      'temperature_2m': <num>[for (var i = 0; i < 168; i++) i + 0.5],
-      'precipitation_probability': <int?>[for (var i = 0; i < 168; i++) 40],
-      'weather_code': [for (var i = 0; i < 168; i++) 3],
-      'is_day': [
-        for (var i = 0; i < 168; i++) i % 24 >= 8 && i % 24 < 16 ? 1 : 0,
-      ],
+    'utc_offset_seconds': utcOffset.inSeconds,
+    'hourly': <String, dynamic>{
+      'time': hourly((i) => at(0, i)),
+      'temperature_2m': hourly<num>((i) => temperatures[i] ?? 10),
+      'apparent_temperature': hourly<num>((_) => feelsLike),
+      'precipitation': hourly<num?>(
+        (i) => codes.containsKey(i) ? precipitation : 0,
+      ),
+      'precipitation_probability': hourly<int?>(
+        (i) => codes.containsKey(i) ? 80 : 5,
+      ),
+      'relative_humidity_2m': hourly<num>((_) => 70),
+      'wind_speed_10m': hourly<num>((_) => windSpeed),
+      'weather_code': hourly((i) => codes[i] ?? otherCode),
+      'is_day': hourly((i) => i % 24 >= 8 && i % 24 < 16 ? 1 : 0),
     },
-    'daily': {
-      'time': [for (var i = 0; i < 7; i++) iso(day(i)).substring(0, 10)],
-      'weather_code': [for (var i = 0; i < 7; i++) 63],
-      'temperature_2m_max': [for (var i = 0; i < 7; i++) i + 20.0],
-      'temperature_2m_min': [for (var i = 0; i < 7; i++) i - 5.0],
-      'sunrise': [for (var i = 0; i < 7; i++) iso(day(i, 8, 15))],
-      'sunset': [for (var i = 0; i < 7; i++) iso(day(i, 15, 55))],
-      'uv_index_max': <double?>[for (var i = 0; i < 7; i++) 0.8],
-      'precipitation_sum': [for (var i = 0; i < 7; i++) 1.2],
+    'daily': <String, dynamic>{
+      'time': daily((i) => at(i, 0).substring(0, 10)),
+      'weather_code': daily((i) => dailyCodes[i] ?? otherCode),
+      'temperature_2m_max': daily<num>((i) => i + 20.4),
+      'temperature_2m_min': daily<num>((i) => i - 5.3),
+      'apparent_temperature_max': daily<num>((_) => feelsLike),
+      'sunrise': daily((i) => at(i, 8, 15)),
+      'sunset': daily((i) => at(i, 15, 55)),
+      'uv_index_max': daily<num?>((_) => uvIndex),
+      'precipitation_sum': daily<num?>((_) => precipitation),
+      'wind_speed_10m_max': daily<num>((_) => windSpeed),
+      'relative_humidity_2m_mean': daily<num>((_) => 72),
     },
-  }.map((key, value) => MapEntry(key, <String, dynamic>{...value}));
+  };
 }
+
+/// The hours in [ranges], from inclusive to exclusive, all with [code].
+Map<int, int> during(int code, List<(int, int)> ranges) => {
+  for (final (from, to) in ranges)
+    for (var hour = from; hour < to; hour++) hour: code,
+};
+
+Weather weatherOf(Map<String, dynamic> json) => Weather.fromJson(json);

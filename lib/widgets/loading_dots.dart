@@ -27,7 +27,8 @@ class _LoadingDotsState extends State<LoadingDots>
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return Semantics(
+      label: 'Loading weather',
       child: SizedBox(
         width: 64,
         height: 40,
@@ -42,10 +43,10 @@ class _LoadingDotsState extends State<LoadingDots>
                   delay: i * 0.2,
                 ).animate(_controller),
                 child: Container(
-                  width: 10,
-                  height: 10,
+                  width: 7,
+                  height: 7,
                   decoration: BoxDecoration(
-                    color: Colors.lightBlue[300],
+                    color: Theme.of(context).colorScheme.onSurface,
                     shape: BoxShape.circle,
                   ),
                 ),

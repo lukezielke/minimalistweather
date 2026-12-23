@@ -2,14 +2,11 @@
 
 A minimalist weather app written in Flutter. This is my first Flutter app, so don't expect it to be any rocket science ;)
 
-It has three pages, one below the other: the current weather at your location, today in detail with the next 24 hours, and the six days after that. The weather data comes from [Open-Meteo](https://open-meteo.com), which needs no API key.
+The first screen shows only the temperature and the weather in one or two sentences. The background colour tells the weather and whether it is day or night. Scroll down for the next 24 hours, the days ahead and more details, or tap a day to see all about it.
 
-## Code
+Swipe sideways to switch between your location and your saved cities. Tap the name of the city to add or remove some. They are only stored on your device.
 
-- `lib/pages`: `HomePage` loads the weather and keeps it fresh; the other pages only display it.
-- `lib/services`: location, city name and the Open-Meteo request, combined by `loadWeatherReport`.
-- `lib/models`: the data the pages show, including the table of weather codes.
-- `lib/widgets`: building blocks shared by the pages.
+The weather data and the city search come from [Open-Meteo](https://open-meteo.com), which needs no API key. The font is [Newsreader](https://github.com/productiontype/Newsreader), under the SIL Open Font License.
 
 ## Development
 
@@ -23,4 +20,4 @@ flutter analyze
 flutter test
 ```
 
-After changing the splash screen settings in `pubspec.yaml`, run `dart run flutter_native_splash:create`.
+After changing the splash screen settings in `pubspec.yaml`, run `flutter pub run flutter_native_splash:create`.

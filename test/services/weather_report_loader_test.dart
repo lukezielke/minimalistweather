@@ -7,6 +7,7 @@ import 'package:geocoding_platform_interface/geocoding_platform_interface.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_exception.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/services/weather_report_loader.dart';
@@ -27,8 +28,8 @@ void main() {
     statusCode = 200;
   });
 
-  Future<WeatherReport> load() => http.runWithClient(
-    loadWeatherReport,
+  Future<WeatherReport> load([Place? place]) => http.runWithClient(
+    () => loadWeatherReport(place),
     () => MockClient((request) async {
       requests.add(request);
       final body = jsonEncode(weatherJson(DateTime(2026, 12, 23)));
@@ -48,6 +49,16 @@ void main() {
     expect(requests.single.url.host, 'api.open-meteo.com');
     expect(requests.single.url.queryParameters['latitude'], '52.5');
     expect(requests.single.url.queryParameters['longitude'], '13.4');
+  });
+
+  test('loads a saved city without using the location', () async {
+    geolocator.serviceEnabled = false;
+
+    final report = await load(tokyo);
+
+    expect(await report.city, 'Tokyo');
+    expect(requests.single.url.queryParameters['latitude'], '35.7');
+    expect(requests.single.url.queryParameters['longitude'], '139.7');
   });
 
   test('falls back to the region outside of cities', () async {

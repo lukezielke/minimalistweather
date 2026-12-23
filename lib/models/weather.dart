@@ -1,52 +1,111 @@
 import 'weather_condition.dart';
 
 /// A forecast as returned by the Open-Meteo API.
+///
+/// All times are what a clock at the forecast's location shows, stored as UTC.
+/// Stored as local times, they would be shifted by the time zone rules of the
+/// device, which can be on the other side of the world.
 class Weather {
-  const Weather({required this.hourly, required this.daily});
+  const Weather({
+    required this.utcOffset,
+    required this.hourly,
+    required this.daily,
+  });
 
   factory Weather.fromJson(Map<String, dynamic> json) => Weather(
+    utcOffset: Duration(seconds: json['utc_offset_seconds'] as int),
     hourly: HourlyWeather.listFromJson(json['hourly'] as Map<String, dynamic>),
     daily: DailyWeather.listFromJson(json['daily'] as Map<String, dynamic>),
   );
 
-  /// One entry per hour, starting today at midnight.
+  final Duration utcOffset;
+
+  /// One entry per hour, starting at midnight of the day it was loaded.
   final List<HourlyWeather> hourly;
 
-  /// One entry per day, starting today.
+  /// One entry per day, starting with the day it was loaded.
   final List<DailyWeather> daily;
 
-  /// The hourly entries from the hour containing [now] onwards.
-  List<HourlyWeather> hourlyFrom(DateTime now) {
+  /// What a clock at the forecast's location shows at [moment].
+  DateTime localTime(DateTime moment) => moment.toUtc().add(utcOffset);
+
+  /// The 24 hours from the one containing [moment], or fewer if the forecast
+  /// ends before that. Never empty.
+  List<HourlyWeather> next24Hours(DateTime moment) {
+    final now = localTime(moment);
     final current = hourly.lastIndexWhere((hour) => !hour.time.isAfter(now));
-    return hourly.sublist(current < 0 ? 0 : current);
+    return hourly.skip(current < 0 ? 0 : current).take(24).toList();
+  }
+
+  /// The day containing [moment].
+  DailyWeather dayAt(DateTime moment) {
+    final now = localTime(moment);
+    return daily.lastWhere(
+      (day) => !day.date.isAfter(now),
+      orElse: () => daily.first,
+    );
+  }
+
+  /// The days after the one containing [moment].
+  List<DailyWeather> daysAfter(DateTime moment) {
+    final today = dayAt(moment);
+    return daily.where((day) => day.date.isAfter(today.date)).toList();
+  }
+
+  List<HourlyWeather> hoursOf(DailyWeather day) {
+    final end = day.date.add(const Duration(days: 1));
+    return hourly
+        .where((h) => !h.time.isBefore(day.date) && h.time.isBefore(end))
+        .toList();
   }
 }
 
 class HourlyWeather {
   const HourlyWeather({
     required this.time,
-    required this.temperature,
-    required this.precipitationProbability,
+    required this.isDay,
     required this.condition,
+    required this.temperature,
+    required this.feelsLike,
+    required this.precipitation,
+    required this.precipitationProbability,
+    required this.humidity,
+    required this.windSpeed,
   });
 
   final DateTime time;
+  final bool isDay;
+  final WeatherCondition condition;
   final double temperature;
+  final double feelsLike;
+
+  /// In millimetres.
+  final double precipitation;
 
   /// In percent, null if the API has no value for this hour.
   final int? precipitationProbability;
-  final WeatherCondition condition;
+
+  /// In percent.
+  final int humidity;
+
+  /// In kilometres per hour.
+  final double windSpeed;
 
   static List<HourlyWeather> listFromJson(Map<String, dynamic> json) => [
     for (var i = 0; i < (json['time'] as List).length; i++)
       HourlyWeather(
-        time: DateTime.parse(json['time'][i] as String),
-        temperature: (json['temperature_2m'][i] as num).toDouble(),
-        precipitationProbability: json['precipitation_probability'][i] as int?,
+        time: _parseTime(json['time'][i] as String),
+        isDay: json['is_day'][i] == 1,
         condition: WeatherCondition.fromCode(
           json['weather_code'][i] as int,
           isDay: json['is_day'][i] == 1,
         ),
+        temperature: (json['temperature_2m'][i] as num).toDouble(),
+        feelsLike: (json['apparent_temperature'][i] as num).toDouble(),
+        precipitation: (json['precipitation'][i] as num?)?.toDouble() ?? 0,
+        precipitationProbability: json['precipitation_probability'][i] as int?,
+        humidity: (json['relative_humidity_2m'][i] as num).round(),
+        windSpeed: (json['wind_speed_10m'][i] as num).toDouble(),
       ),
   ];
 }
@@ -57,16 +116,21 @@ class DailyWeather {
     required this.condition,
     required this.temperatureMax,
     required this.temperatureMin,
+    required this.feelsLikeMax,
     required this.sunrise,
     required this.sunset,
     required this.uvIndexMax,
     required this.precipitationSum,
+    required this.windSpeedMax,
+    required this.humidityMean,
   });
 
+  /// Midnight at the start of the day.
   final DateTime date;
   final WeatherCondition condition;
   final double temperatureMax;
   final double temperatureMin;
+  final double feelsLikeMax;
   final DateTime sunrise;
   final DateTime sunset;
 
@@ -76,17 +140,29 @@ class DailyWeather {
   /// In millimetres.
   final double precipitationSum;
 
+  /// In kilometres per hour.
+  final double windSpeedMax;
+
+  /// In percent.
+  final int humidityMean;
+
   static List<DailyWeather> listFromJson(Map<String, dynamic> json) => [
     for (var i = 0; i < (json['time'] as List).length; i++)
       DailyWeather(
-        date: DateTime.parse(json['time'][i] as String),
+        date: _parseTime('${json['time'][i]}T00:00'),
         condition: WeatherCondition.fromCode(json['weather_code'][i] as int),
         temperatureMax: (json['temperature_2m_max'][i] as num).toDouble(),
         temperatureMin: (json['temperature_2m_min'][i] as num).toDouble(),
-        sunrise: DateTime.parse(json['sunrise'][i] as String),
-        sunset: DateTime.parse(json['sunset'][i] as String),
+        feelsLikeMax: (json['apparent_temperature_max'][i] as num).toDouble(),
+        sunrise: _parseTime(json['sunrise'][i] as String),
+        sunset: _parseTime(json['sunset'][i] as String),
         uvIndexMax: (json['uv_index_max'][i] as num?)?.toDouble(),
-        precipitationSum: (json['precipitation_sum'][i] as num).toDouble(),
+        precipitationSum:
+            (json['precipitation_sum'][i] as num?)?.toDouble() ?? 0,
+        windSpeedMax: (json['wind_speed_10m_max'][i] as num).toDouble(),
+        humidityMean: (json['relative_humidity_2m_mean'][i] as num).round(),
       ),
   ];
 }
+
+DateTime _parseTime(String text) => DateTime.parse('${text}Z');

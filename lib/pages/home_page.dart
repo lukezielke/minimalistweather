@@ -1,147 +1,102 @@
-import 'dart:developer';
-
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
-import '../models/weather_exception.dart';
-import '../models/weather_report.dart';
+import '../models/place.dart';
+import '../services/saved_places.dart';
 import '../services/weather_report_loader.dart';
-import '../widgets/loading_dots.dart';
-import '../widgets/page_scaffold.dart';
-import '../widgets/soft_page_scroll_physics.dart';
-import '../widgets/weather_text.dart';
-import 'current_page.dart';
-import 'forecast_page.dart';
-import 'today_page.dart';
+import '../state/place_weather.dart';
+import '../state/places.dart';
+import 'cities_page.dart';
+import 'place_page.dart';
 
-/// Loads the weather, keeps it fresh and shows it on three vertical pages.
+/// Shows the current location and the saved cities side by side.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.loadReport = loadWeatherReport});
+  const HomePage({
+    super.key,
+    this.loadReport = loadWeatherReport,
+    this.readPlaces = readSavedPlaces,
+    this.writePlaces = writeSavedPlaces,
+  });
 
-  /// Replaced by tests.
-  final Future<WeatherReport> Function() loadReport;
+  /// These are replaced by tests.
+  final LoadReport loadReport;
+  final Future<List<Place>> Function() readPlaces;
+  final Future<void> Function(List<Place> places) writePlaces;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  static const _maxAge = Duration(minutes: 10);
-
+  final _pageController = PageController();
   late final AppLifecycleListener _lifecycleListener;
-
-  WeatherReport? _report;
-  String? _errorMessage;
-  bool _loading = false;
+  late final Places _places;
+  int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _lifecycleListener = AppLifecycleListener(onResume: _refreshIfStale);
-    _load();
+    _places = Places(loadReport: widget.loadReport, save: widget.writePlaces);
+    _lifecycleListener = AppLifecycleListener(
+      // The open city may just have been removed on the page above.
+      onResume: () => _places.items.elementAtOrNull(_index)?.loadIfStale(),
+    );
+    _places.items.first.load();
+    _restorePlaces();
+  }
+
+  Future<void> _restorePlaces() async {
+    final places = await widget.readPlaces();
+    if (mounted) _places.restore(places);
   }
 
   @override
   void dispose() {
     _lifecycleListener.dispose();
+    _pageController.dispose();
+    _places.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    if (_loading) return;
-    _loading = true;
-    try {
-      final report = await widget.loadReport();
-      if (mounted) setState(() => _report = report);
-    } catch (error, stackTrace) {
-      log('Loading the weather failed', error: error, stackTrace: stackTrace);
-      if (mounted) setState(() => _handleFailure(error));
-    } finally {
-      _loading = false;
-    }
+  void _onPageChanged(int index) {
+    setState(() => _index = index);
+    _places.items[index].loadIfStale();
   }
 
-  void _handleFailure(Object error) {
-    // Today's report is still useful if only refreshing it failed.
-    if (DateUtils.isSameDay(_report?.loadedAt, clock.now())) return;
-    _report = null;
-    _errorMessage = switch (error) {
-      WeatherException(:final message) => message,
-      _ => 'The weather could not be loaded. Are you online?',
-    };
-  }
-
-  void _refreshIfStale() {
-    // Without a report, the user decides when to try again. Doing it on resume
-    // would reopen the permission dialog right after it was declined.
-    final report = _report;
-    if (report == null) return;
-    if (clock.now().difference(report.loadedAt) > _maxAge) _load();
-  }
-
-  void _retry() {
-    setState(() => _errorMessage = null);
-    _load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_report case final report?) {
-      return Scaffold(
-        backgroundColor: Colors.grey[900],
-        body: PageView(
-          physics: const SoftPageScrollPhysics(),
-          scrollDirection: Axis.vertical,
-          onPageChanged: (_) => _refreshIfStale(),
-          children: [
-            CurrentPage(report: report),
-            TodayPage(weather: report.weather),
-            ForecastPage(weather: report.weather),
-          ],
-        ),
-      );
-    }
-    return PageScaffold(
-      builder: (_) => switch (_errorMessage) {
-        final message? => _ErrorMessage(message, onRetry: _retry),
-        null => const LoadingDots(),
-      },
-    );
-  }
-}
-
-class _ErrorMessage extends StatelessWidget {
-  const _ErrorMessage(this.message, {required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            WeatherText(
-              message,
-              size: 18,
-              color: Colors.grey[700],
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            TextButton(
-              onPressed: onRetry,
-              child: WeatherText(
-                'Try again',
-                size: 18,
-                color: Colors.blue[800],
-              ),
-            ),
-          ],
-        ),
+  Future<void> _openCities() async {
+    final shown = _places.items[_index];
+    final picked = await Navigator.of(context).push<PlaceWeather>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => CitiesPage(places: _places, shown: shown),
       ),
+    );
+    if (!mounted) return;
+    // Stay on the same city, even if others before it were removed.
+    final index = _places.items.indexOf(picked ?? shown);
+    final target = index < 0 ? 0 : index;
+    _pageController.jumpToPage(target);
+    _onPageChanged(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _places,
+      builder: (context, _) {
+        final items = _places.items;
+        return PageView.builder(
+          controller: _pageController,
+          onPageChanged: _onPageChanged,
+          itemCount: items.length,
+          itemBuilder: (context, index) => PlacePage(
+            key: ObjectKey(items[index]),
+            weather: items[index],
+            index: index,
+            count: items.length,
+            onOpenCities: _openCities,
+          ),
+        );
+      },
     );
   }
 }

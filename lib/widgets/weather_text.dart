@@ -9,18 +9,20 @@ class WeatherText extends StatelessWidget {
     required this.size,
     required this.color,
     this.weight = FontWeight.w400,
+    this.textAlign,
   });
 
   final String text;
   final double size;
   final Color? color;
   final FontWeight weight;
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text,
-      overflow: TextOverflow.clip,
+      textAlign: textAlign,
       style: GoogleFonts.openSans(
         fontSize: size,
         fontWeight: weight,

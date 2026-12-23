@@ -1,21 +1,20 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
-import '../methods/convert_weathercode.dart';
 import '../models/weather.dart';
-import '../widgets/future_content.dart';
-import '../widgets/weather_page.dart';
+import '../models/weather_report.dart';
+import '../widgets/page_scaffold.dart';
 import '../widgets/weather_text.dart';
 
 /// First page: the current weather.
-class Start extends StatelessWidget {
-  const Start({super.key, required this.city, required this.weather});
+class CurrentPage extends StatelessWidget {
+  const CurrentPage({super.key, required this.report});
 
-  final Future<String> city;
-  final Future<Weather> weather;
+  final WeatherReport report;
 
   @override
   Widget build(BuildContext context) {
-    return WeatherPage(
+    return PageScaffold(
       builder: (size) => Container(
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0x4d9e9e9e)),
@@ -24,10 +23,11 @@ class Start extends StatelessWidget {
           children: [
             SafeArea(
               bottom: false,
-              child: FutureContent(
-                future: city,
-                builder: (city) => WeatherText(
-                  city,
+              child: FutureBuilder(
+                future: report.city,
+                initialData: '',
+                builder: (context, snapshot) => WeatherText(
+                  snapshot.data ?? '',
                   size: 18,
                   weight: FontWeight.w300,
                   color: Colors.grey[500],
@@ -35,12 +35,9 @@ class Start extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: FutureContent(
-                future: weather,
-                builder: (weather) => _CurrentWeather(
-                  weather.hourlyFrom(DateTime.now()).first,
-                  size: size,
-                ),
+              child: _CurrentWeather(
+                report.weather.hourlyFrom(clock.now()).first,
+                size: size,
               ),
             ),
             Padding(
@@ -62,10 +59,6 @@ class _CurrentWeather extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final condition = convertWeathercode(
-      current.weathercode,
-      isDay: current.isDay,
-    );
     return Column(
       children: [
         Expanded(
@@ -74,7 +67,7 @@ class _CurrentWeather extends StatelessWidget {
             child: Align(
               alignment: const Alignment(0.7, -0.7),
               child: Image.asset(
-                condition.imagepath,
+                current.condition.imagePath,
                 height: size.height * 0.45,
                 width: size.width * 0.7,
                 fit: BoxFit.cover,
@@ -95,7 +88,7 @@ class _CurrentWeather extends StatelessWidget {
         Align(
           alignment: const Alignment(-0.7, 0),
           child: WeatherText(
-            condition.text,
+            current.condition.description,
             size: 30,
             weight: FontWeight.w300,
             color: Colors.grey[500],

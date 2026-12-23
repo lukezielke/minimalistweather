@@ -1,17 +1,24 @@
-import '../models/weathercode.dart';
+/// How the weather is described and pictured.
+class WeatherCondition {
+  const WeatherCondition({required this.description, required this.imagePath});
 
-/// Returns the description and image for a WMO weather interpretation code.
-///
-/// See https://open-meteo.com/en/docs#weather_variable_documentation.
-Weathercode convertWeathercode(int code, {bool isDay = true}) {
-  final condition = _conditions[code]!;
-  final image = isDay
-      ? condition.image
-      : condition.nightImage ?? condition.image;
-  return Weathercode(
-    text: isDay ? condition.text : condition.nightText ?? condition.text,
-    imagepath: 'assets/images/$image.png',
-  );
+  /// Looks up a WMO weather interpretation code.
+  ///
+  /// See https://open-meteo.com/en/docs#weather_variable_documentation.
+  factory WeatherCondition.fromCode(int code, {bool isDay = true}) {
+    final entry = _conditions[code];
+    if (entry == null) throw FormatException('Unknown weather code', code);
+
+    final description = isDay ? null : entry.nightText;
+    final image = isDay ? null : entry.nightImage;
+    return WeatherCondition(
+      description: description ?? entry.text,
+      imagePath: 'assets/images/${image ?? entry.image}.png',
+    );
+  }
+
+  final String description;
+  final String imagePath;
 }
 
 class _Condition {

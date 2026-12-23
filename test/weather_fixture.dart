@@ -1,3 +1,17 @@
+import 'dart:async';
+
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// Leaves font downloads pending, so widget tests run offline with the test
+/// font.
+void disableFontDownloads() {
+  GoogleFonts.config.httpClient = MockClient(
+    (_) => Completer<http.Response>().future,
+  );
+}
+
 /// An Open-Meteo response with seven days of data, starting at [today].
 Map<String, dynamic> weatherJson(DateTime today) {
   DateTime day(int i, [int hour = 0, int minute = 0]) =>

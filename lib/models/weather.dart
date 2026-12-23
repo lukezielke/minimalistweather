@@ -1,3 +1,5 @@
+import 'weather_condition.dart';
+
 /// A forecast as returned by the Open-Meteo API.
 class Weather {
   const Weather({required this.hourly, required this.daily});
@@ -25,8 +27,7 @@ class HourlyWeather {
     required this.time,
     required this.temperature,
     required this.precipitationProbability,
-    required this.weathercode,
-    required this.isDay,
+    required this.condition,
   });
 
   final DateTime time;
@@ -34,8 +35,7 @@ class HourlyWeather {
 
   /// In percent, null if the API has no value for this hour.
   final int? precipitationProbability;
-  final int weathercode;
-  final bool isDay;
+  final WeatherCondition condition;
 
   static List<HourlyWeather> listFromJson(Map<String, dynamic> json) => [
     for (var i = 0; i < (json['time'] as List).length; i++)
@@ -43,8 +43,10 @@ class HourlyWeather {
         time: DateTime.parse(json['time'][i] as String),
         temperature: (json['temperature_2m'][i] as num).toDouble(),
         precipitationProbability: json['precipitation_probability'][i] as int?,
-        weathercode: json['weather_code'][i] as int,
-        isDay: json['is_day'][i] == 1,
+        condition: WeatherCondition.fromCode(
+          json['weather_code'][i] as int,
+          isDay: json['is_day'][i] == 1,
+        ),
       ),
   ];
 }
@@ -52,7 +54,7 @@ class HourlyWeather {
 class DailyWeather {
   const DailyWeather({
     required this.date,
-    required this.weathercode,
+    required this.condition,
     required this.temperatureMax,
     required this.temperatureMin,
     required this.sunrise,
@@ -62,7 +64,7 @@ class DailyWeather {
   });
 
   final DateTime date;
-  final int weathercode;
+  final WeatherCondition condition;
   final double temperatureMax;
   final double temperatureMin;
   final DateTime sunrise;
@@ -78,7 +80,7 @@ class DailyWeather {
     for (var i = 0; i < (json['time'] as List).length; i++)
       DailyWeather(
         date: DateTime.parse(json['time'][i] as String),
-        weathercode: json['weather_code'][i] as int,
+        condition: WeatherCondition.fromCode(json['weather_code'][i] as int),
         temperatureMax: (json['temperature_2m_max'][i] as num).toDouble(),
         temperatureMin: (json['temperature_2m_min'][i] as num).toDouble(),
         sunrise: DateTime.parse(json['sunrise'][i] as String),

@@ -3,14 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Loading indicator: three dots fading in and out one after another.
-class WidgetDotFade extends StatefulWidget {
-  const WidgetDotFade({super.key});
+class LoadingDots extends StatefulWidget {
+  const LoadingDots({super.key});
 
   @override
-  State<WidgetDotFade> createState() => _WidgetDotFadeState();
+  State<LoadingDots> createState() => _LoadingDotsState();
 }
 
-class _WidgetDotFadeState extends State<WidgetDotFade>
+class _LoadingDotsState extends State<LoadingDots>
     with SingleTickerProviderStateMixin {
   static const _dotCount = 3;
 

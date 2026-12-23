@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 /// White full-screen page that keeps its content clear of the navigation bar.
 ///
 /// [builder] receives the size available to the page.
-class WeatherPage extends StatelessWidget {
-  const WeatherPage({super.key, required this.builder});
+class PageScaffold extends StatelessWidget {
+  const PageScaffold({super.key, required this.builder});
 
   final Widget Function(Size size) builder;
 

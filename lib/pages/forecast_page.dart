@@ -1,21 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../methods/convert_weathercode.dart';
 import '../models/weather.dart';
-import '../widgets/future_content.dart';
-import '../widgets/weather_page.dart';
+import '../widgets/page_scaffold.dart';
 import '../widgets/weather_text.dart';
 
 /// Third page: the six days after today.
-class Forecast extends StatelessWidget {
-  const Forecast({super.key, required this.weather});
+class ForecastPage extends StatelessWidget {
+  const ForecastPage({super.key, required this.weather});
 
-  final Future<Weather> weather;
+  final Weather weather;
 
   @override
   Widget build(BuildContext context) {
-    return WeatherPage(
+    return PageScaffold(
       builder: (size) => Column(
         children: [
           const SafeArea(
@@ -23,19 +21,16 @@ class Forecast extends StatelessWidget {
             child: Icon(Icons.expand_less, color: Color(0xff212435), size: 24),
           ),
           Expanded(
-            child: FutureContent(
-              future: weather,
-              builder: (weather) => Column(
-                children: [
-                  for (final day in weather.daily.skip(1))
-                    Flexible(
-                      child: SizedBox(
-                        height: size.height * 0.15,
-                        child: _DayRow(day),
-                      ),
+            child: Column(
+              children: [
+                for (final day in weather.daily.skip(1))
+                  Flexible(
+                    child: SizedBox(
+                      height: size.height * 0.15,
+                      child: _DayRow(day),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -51,7 +46,6 @@ class _DayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final condition = convertWeathercode(day.weathercode);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -70,7 +64,7 @@ class _DayRow extends StatelessWidget {
                 ),
                 Flexible(
                   child: WeatherText(
-                    condition.text,
+                    day.condition.description,
                     size: 20,
                     color: Colors.grey[600],
                   ),
@@ -83,7 +77,7 @@ class _DayRow extends StatelessWidget {
           flex: 3,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 40),
-            child: Image.asset(condition.imagepath, fit: BoxFit.cover),
+            child: Image.asset(day.condition.imagePath, fit: BoxFit.cover),
           ),
         ),
         Expanded(

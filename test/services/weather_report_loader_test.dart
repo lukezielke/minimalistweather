@@ -1,0 +1,172 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geocoding_platform_interface/geocoding_platform_interface.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:minimal_weather/models/weather_exception.dart';
+import 'package:minimal_weather/models/weather_report.dart';
+import 'package:minimal_weather/services/weather_report_loader.dart';
+
+import '../weather_fixture.dart';
+
+void main() {
+  late _FakeGeolocator geolocator;
+  late _FakeGeocoding geocoding;
+  late List<http.Request> requests;
+  late int statusCode;
+
+  setUp(() {
+    GeolocatorPlatform.instance = geolocator = _FakeGeolocator();
+    geocoding = _FakeGeocoding();
+    GeocodingPlatformFactory.instance = _FakeGeocodingFactory(geocoding);
+    requests = [];
+    statusCode = 200;
+  });
+
+  Future<WeatherReport> load() => http.runWithClient(
+    loadWeatherReport,
+    () => MockClient((request) async {
+      requests.add(request);
+      final body = jsonEncode(weatherJson(DateTime(2026, 12, 23)));
+      return http.Response(body, statusCode);
+    }),
+  );
+
+  Matcher throwsMessage(String text) => throwsA(
+    isA<WeatherException>().having((e) => e.message, 'message', contains(text)),
+  );
+
+  test('loads the weather and city at the current position', () async {
+    final report = await load();
+
+    expect(await report.city, 'Berlin');
+    expect(report.weather.daily, hasLength(7));
+    expect(requests.single.url.host, 'api.open-meteo.com');
+    expect(requests.single.url.queryParameters['latitude'], '52.5');
+    expect(requests.single.url.queryParameters['longitude'], '13.4');
+  });
+
+  test('falls back to the region outside of cities', () async {
+    geocoding.lookup = () async => const [
+      Placemark(locality: '', administrativeArea: 'Brandenburg'),
+    ];
+
+    expect(await (await load()).city, 'Brandenburg');
+  });
+
+  test('still loads the weather if the city lookup fails', () async {
+    geocoding.lookup = () async => throw Exception('no geocoder');
+
+    final report = await load();
+
+    expect(await report.city, isEmpty);
+    expect(report.weather.daily, hasLength(7));
+  });
+
+  test('does not wait for a slow city lookup', () async {
+    final placemarks = Completer<List<Placemark>>();
+    geocoding.lookup = () => placemarks.future;
+
+    final report = await load();
+
+    placemarks.complete(const [Placemark(locality: 'Berlin')]);
+    expect(await report.city, 'Berlin');
+  });
+
+  test('asks for permission if necessary', () async {
+    geolocator
+      ..permission = LocationPermission.denied
+      ..requestedPermission = LocationPermission.whileInUse;
+
+    expect(await (await load()).city, 'Berlin');
+  });
+
+  test('explains why the position is not available', () async {
+    geolocator.permission = LocationPermission.denied;
+    await expectLater(load(), throwsMessage('permissions are denied'));
+
+    geolocator.permission = LocationPermission.deniedForever;
+    await expectLater(load(), throwsMessage('system settings'));
+
+    geolocator.serviceEnabled = false;
+    await expectLater(load(), throwsMessage('services are disabled'));
+  });
+
+  test('gives up if there is no position in time', () async {
+    geolocator.error = TimeoutException('no fix');
+
+    await expectLater(load(), throwsMessage('could not be determined'));
+    expect(geolocator.settings?.timeLimit, isNotNull);
+  });
+
+  test('reports an unavailable weather service', () async {
+    statusCode = 503;
+
+    await expectLater(load(), throwsMessage('503'));
+  });
+}
+
+class _FakeGeolocator extends GeolocatorPlatform {
+  bool serviceEnabled = true;
+  LocationPermission permission = LocationPermission.whileInUse;
+  LocationPermission requestedPermission = LocationPermission.denied;
+  Exception? error;
+  LocationSettings? settings;
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => serviceEnabled;
+
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+
+  @override
+  Future<LocationPermission> requestPermission() async => requestedPermission;
+
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
+    settings = locationSettings;
+    if (error case final error?) throw error;
+    return Position(
+      latitude: 52.5,
+      longitude: 13.4,
+      timestamp: DateTime(2026),
+      accuracy: 1,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+  }
+}
+
+class _FakeGeocodingFactory extends GeocodingPlatformFactory {
+  _FakeGeocodingFactory(this.geocoding);
+
+  final Geocoding geocoding;
+
+  @override
+  Geocoding createGeocoding(GeocodingCreationParams params) => geocoding;
+}
+
+class _FakeGeocoding extends Geocoding {
+  _FakeGeocoding() : super.implementation(GeocodingCreationParams());
+
+  Future<List<Placemark>> Function() lookup = () async => const [
+    Placemark(locality: 'Berlin'),
+  ];
+
+  @override
+  Future<List<Placemark>> placemarkFromCoordinates(
+    double latitude,
+    double longitude, {
+    Locale? locale,
+  }) => lookup();
+}

@@ -13,8 +13,10 @@ import '../models/weather_story.dart';
 import '../state/place_weather.dart';
 import '../l10n/app_localizations.dart';
 import '../text/formats.dart';
+import '../theme/sky_palette.dart';
 import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
+import '../widgets/growing_route.dart';
 import '../widgets/hourly_chart.dart';
 import '../widgets/reveal.dart';
 import '../widgets/sky_arc.dart';
@@ -316,6 +318,9 @@ class _ReportState extends State<_Report> {
   final _refreshText = ValueNotifier('');
   Timer? _hideRefreshText;
 
+  /// The rows of the days ahead, to open their pages from there.
+  final _rows = <DateTime, GlobalKey>{};
+
   @override
   void initState() {
     super.initState();
@@ -381,16 +386,44 @@ class _ReportState extends State<_Report> {
   }
 
   void _openDay(List<DailyWeather> days, int index) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DayPage(
-          weather: widget.report.weather,
-          days: days,
-          initialIndex: index,
-          city: widget.city,
-        ),
-      ),
+    final weather = widget.report.weather;
+    var day = days[index];
+    Widget buildPage(BuildContext context) => DayPage(
+      weather: weather,
+      days: days,
+      initialIndex: index,
+      city: widget.city,
+      onDayShown: (index) {
+        day = days[index];
+        _scrollTo(_rows[day.date]);
+      },
     );
+    Navigator.of(context).push<void>(
+      // On iOS, only the usual page can be swiped back.
+      Theme.of(context).platform == TargetPlatform.iOS
+          ? MaterialPageRoute(builder: buildPage)
+          : GrowingRoute(
+              builder: buildPage,
+              originOf: () =>
+                  _rows[day.date]?.currentContext?.findRenderObject()
+                      as RenderBox?,
+              colorOf: () =>
+                  SkyPalette.of(kindOfDay(weather.hoursOf(day))).background,
+              isStill: MediaQuery.disableAnimationsOf(context),
+            ),
+    );
+  }
+
+  /// Moves [row] onto the screen, so that its page can shrink back to it.
+  void _scrollTo(GlobalKey? row) {
+    final context = row?.currentContext;
+    if (context == null) return;
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(context, alignmentPolicy: policy);
+    }
   }
 
   @override
@@ -449,6 +482,7 @@ class _ReportState extends State<_Report> {
                       today: today,
                       days: days,
                       now: now,
+                      rowOf: (day) => _rows[day.date] ??= GlobalKey(),
                       selectedHour: widget.selectedHour,
                       onHourSelected: (index) =>
                           widget.onHourPicked(hours[index].time),
@@ -641,6 +675,7 @@ class _Ahead extends StatelessWidget {
     required this.today,
     required this.days,
     required this.now,
+    required this.rowOf,
     required this.selectedHour,
     required this.onHourSelected,
     required this.onOpenDay,
@@ -651,6 +686,7 @@ class _Ahead extends StatelessWidget {
   final DailyWeather today;
   final List<DailyWeather> days;
   final DateTime now;
+  final Key Function(DailyWeather day) rowOf;
   final int selectedHour;
   final ValueChanged<int> onHourSelected;
   final ValueChanged<int> onOpenDay;
@@ -677,6 +713,7 @@ class _Ahead extends StatelessWidget {
           for (final (index, day) in days.indexed)
             _DayRow(
               day,
+              key: rowOf(day),
               summary: formats.writer.day(
                 day.condition,
                 kindOfDay(weather.hoursOf(day)),
@@ -727,7 +764,12 @@ class _Title extends StatelessWidget {
 }
 
 class _DayRow extends StatelessWidget {
-  const _DayRow(this.day, {required this.summary, required this.onTap});
+  const _DayRow(
+    this.day, {
+    super.key,
+    required this.summary,
+    required this.onTap,
+  });
 
   final DailyWeather day;
   final String summary;

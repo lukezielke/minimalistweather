@@ -22,12 +22,16 @@ class DayPage extends StatefulWidget {
     required this.days,
     required this.initialIndex,
     required this.city,
+    this.onDayShown,
   });
 
   final Weather weather;
   final List<DailyWeather> days;
   final int initialIndex;
   final String city;
+
+  /// Called with the index of the day after swiping to it.
+  final ValueChanged<int>? onDayShown;
 
   @override
   State<DayPage> createState() => _DayPageState();
@@ -66,6 +70,7 @@ class _DayPageState extends State<DayPage> {
     return SkyPageView(
       controller: _controller,
       pages: [for (var i = 0; i < widget.days.length; i++) (i, _paletteOf(i))],
+      onPageChanged: widget.onDayShown,
       onSettled: _onSettled,
       itemBuilder: (context, index) => _Day(
         day: widget.days[index],

@@ -6,16 +6,53 @@ import 'package:flutter/services.dart';
 
 import '../theme/sky_palette.dart';
 
-/// A full-screen page in the colours of [palette].
+/// A full-screen page in the colours of [palette], which fades to a new one.
 class SkyPage extends StatelessWidget {
   const SkyPage({super.key, required this.palette, required this.child});
+
+  static const fadeDuration = Duration(milliseconds: 1200);
+
+  /// How long the text takes to change between dark and light. Short, as it is
+  /// hard to read halfway.
+  static const _textDuration = Duration(milliseconds: 350);
 
   final SkyPalette palette;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final theme = palette.theme;
+    final isStill = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder(
+      tween: SkyColorsTween(end: palette.colors),
+      duration: isStill ? Duration.zero : fadeDuration,
+      curve: Curves.easeInOut,
+      builder: (_, colors, child) => TweenAnimationBuilder(
+        tween: Tween<double>(end: colors.hasLightText ? 1 : 0),
+        duration: isStill ? Duration.zero : _textDuration,
+        curve: Curves.easeInOut,
+        builder: (_, amount, child) =>
+            _Colored(colors: colors.withLightText(amount), child: child!),
+        child: child,
+      ),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: _Tint()),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _Colored extends StatelessWidget {
+  const _Colored({required this.colors, required this.child});
+
+  final SkyColors colors;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = colors.theme;
     final icons = theme.brightness == Brightness.dark
         ? Brightness.light
         : Brightness.dark;
@@ -24,20 +61,19 @@ class SkyPage extends StatelessWidget {
         statusBarColor: Colors.transparent,
         statusBarBrightness: theme.brightness,
         statusBarIconBrightness: icons,
-        systemNavigationBarColor: palette.background,
+        systemNavigationBarColor: colors.background,
         systemNavigationBarIconBrightness: icons,
       ),
       child: Theme(
         data: theme,
-        child: Material(
-          color: palette.background,
-          child: DefaultTextStyle.merge(
-            style: theme.textTheme.bodyMedium,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: _Tint()),
-                child,
-              ],
+        // Unlike [Material], this doesn't start a second animation.
+        child: ColoredBox(
+          color: colors.background,
+          child: Material(
+            type: MaterialType.transparency,
+            child: DefaultTextStyle.merge(
+              style: theme.textTheme.bodyMedium,
+              child: child,
             ),
           ),
         ),

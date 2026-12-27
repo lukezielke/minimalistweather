@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/weather.dart';
 import '../models/weather_condition.dart';
 
 /// The colours of a page, chosen by the weather and the time of day.
@@ -30,6 +31,9 @@ enum SkyPalette {
         WeatherKind.storm => isDay ? stormDay : stormNight,
       };
 
+  factory SkyPalette.ofHour(HourlyWeather hour) =>
+      SkyPalette.of(hour.condition.kind, isDay: hour.isDay);
+
   /// For pages without weather, such as while loading. The splash screen in
   /// pubspec.yaml has the same background.
   static const neutral = cloudyDay;
@@ -42,7 +46,18 @@ enum SkyPalette {
     for (final palette in values) palette: palette._createTheme(),
   };
 
+  static final _colors = {
+    for (final palette in values)
+      palette: SkyColors._(
+        palette,
+        palette.background,
+        palette.text,
+        palette.secondaryText,
+      ),
+  };
+
   ThemeData get theme => _themes[this]!;
+  SkyColors get colors => _colors[this]!;
 
   ThemeData _createTheme() {
     final colors =
@@ -71,6 +86,110 @@ enum SkyPalette {
       ),
     );
   }
+}
+
+/// The colours of a palette, or of a moment in the transition between two.
+class SkyColors {
+  const SkyColors._(
+    this._palette,
+    this.background,
+    this.text,
+    this.secondaryText,
+  );
+
+  /// The palette that the text belongs to.
+  final SkyPalette _palette;
+  final Color background;
+  final Color text;
+  final Color secondaryText;
+
+  /// Fades from [a] to [b], with readable text at every [t].
+  ///
+  /// Fading dark text to light text on a background that does the opposite
+  /// would make both the same grey for a long time. The text switches at once
+  /// instead, as soon as the colour of [b] is easier to read. [withLightText]
+  /// softens that.
+  static SkyColors lerp(SkyColors a, SkyColors b, double t) {
+    if (t <= 0) return a;
+    if (t >= 1) return b;
+    final background = Color.lerp(a.background, b.background, t)!;
+    final SkyPalette palette;
+    final Color text;
+    Color secondary;
+    if (a._brightness == b._brightness) {
+      palette = b._palette;
+      text = Color.lerp(a.text, b.text, t)!;
+      secondary = Color.lerp(a.secondaryText, b.secondaryText, t)!;
+    } else {
+      final side =
+          contrastOf(b.text, background) > contrastOf(a.text, background)
+          ? b
+          : a;
+      palette = side._palette;
+      text = side.text;
+      secondary = side.secondaryText;
+    }
+    // Moves towards the main text while the contrast is low.
+    final strength = ((contrastOf(secondary, background) - 3) / 1.5).clamp(
+      0.0,
+      1.0,
+    );
+    secondary = Color.lerp(text, secondary, strength)!;
+    return SkyColors._(palette, background, text, secondary);
+  }
+
+  /// Whether the text is light, on a dark background.
+  bool get hasLightText => _brightness == Brightness.dark;
+
+  /// These colours while the text changes between dark, at an [amount] of 0,
+  /// and light, at 1.
+  SkyColors withLightText(double amount) {
+    final missing = hasLightText ? 1 - amount : amount;
+    if (missing <= 0) return this;
+    // All palettes have nearly the same dark and light text.
+    final other = hasLightText
+        ? SkyPalette.cloudyDay.text
+        : SkyPalette.cloudyNight.text;
+    return SkyColors._(
+      _palette,
+      background,
+      Color.lerp(text, other, missing)!,
+      Color.lerp(secondaryText, other, missing)!,
+    );
+  }
+
+  Brightness get _brightness => _palette.theme.brightness;
+
+  ThemeData get theme {
+    final base = _palette.theme;
+    if (identical(this, _palette.colors)) return base;
+    return base.copyWith(
+      colorScheme: base.colorScheme.copyWith(
+        primary: text,
+        onPrimary: background,
+        surface: background,
+        onSurface: text,
+        onSurfaceVariant: secondaryText,
+        outlineVariant: text.withValues(alpha: 0.22),
+      ),
+      scaffoldBackgroundColor: background,
+      textTheme: base.textTheme.apply(bodyColor: text, displayColor: text),
+    );
+  }
+}
+
+class SkyColorsTween extends Tween<SkyColors> {
+  SkyColorsTween({super.begin, super.end});
+
+  @override
+  SkyColors lerp(double t) => SkyColors.lerp(begin!, end!, t);
+}
+
+/// The contrast ratio of two colours as defined by WCAG, from 1 to 21.
+double contrastOf(Color a, Color b) {
+  final first = a.computeLuminance() + 0.05;
+  final second = b.computeLuminance() + 0.05;
+  return first > second ? first / second : second / first;
 }
 
 final _textTheme = TextTheme(

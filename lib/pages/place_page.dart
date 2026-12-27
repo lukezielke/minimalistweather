@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
@@ -197,12 +198,21 @@ class _ReportState extends State<_Report> {
   final _refreshText = ValueNotifier('');
   Timer? _hideRefreshText;
 
+  /// Null until an hour is picked, which then decides the colour of the page.
+  DateTime? _pickedTime;
+
   @override
   void initState() {
     super.initState();
-    _scrollController.addListener(
-      () => _isAtTop.value = _scrollController.offset < 40,
-    );
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    _isAtTop.value = _scrollController.offset < 40;
+    // The first screen is about now, so its colour should be too.
+    if (_isAtTop.value && _pickedTime != null) {
+      setState(() => _pickedTime = null);
+    }
   }
 
   @override
@@ -275,9 +285,12 @@ class _ReportState extends State<_Report> {
     final hours = weather.next24Hours(now);
     final today = weather.dayAt(now);
     final days = weather.daysAfter(now);
-    final palette = SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay);
+    // Not found if nothing was picked, or if that hour has passed.
+    final picked = hours.indexWhere((hour) => hour.time == _pickedTime);
     return SkyPage(
-      palette: palette,
+      palette: picked < 0
+          ? SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay)
+          : SkyPalette.ofHour(hours[picked]),
       child: Stack(
         children: [
           Positioned(
@@ -317,6 +330,9 @@ class _ReportState extends State<_Report> {
                         hours: hours,
                         today: today,
                         days: days,
+                        selectedHour: math.max(0, picked),
+                        onHourSelected: (index) =>
+                            setState(() => _pickedTime = hours[index].time),
                         onOpenDay: (index) => _openDay(days, index),
                       ),
                     ),
@@ -434,6 +450,8 @@ class _Ahead extends StatelessWidget {
     required this.hours,
     required this.today,
     required this.days,
+    required this.selectedHour,
+    required this.onHourSelected,
     required this.onOpenDay,
   });
 
@@ -441,6 +459,8 @@ class _Ahead extends StatelessWidget {
   final List<HourlyWeather> hours;
   final DailyWeather today;
   final List<DailyWeather> days;
+  final int selectedHour;
+  final ValueChanged<int> onHourSelected;
   final ValueChanged<int> onOpenDay;
 
   @override
@@ -452,7 +472,12 @@ class _Ahead extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _Title('Next 24 hours'),
-          HourlyChart(hours: hours, startsNow: true),
+          HourlyChart(
+            hours: hours,
+            startsNow: true,
+            selected: selectedHour,
+            onSelected: onHourSelected,
+          ),
           const SizedBox(height: 48),
           const _Title('Next days'),
           for (final (index, day) in days.indexed)

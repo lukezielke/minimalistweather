@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -52,7 +54,7 @@ class _DayPageState extends State<DayPage> {
   }
 }
 
-class _Day extends StatelessWidget {
+class _Day extends StatefulWidget {
   const _Day({required this.day, required this.hours, required this.city});
 
   final DailyWeather day;
@@ -60,11 +62,21 @@ class _Day extends StatelessWidget {
   final String city;
 
   @override
+  State<_Day> createState() => _DayState();
+}
+
+class _DayState extends State<_Day> {
+  /// Null until an hour is picked, which then decides the colour of the page.
+  int? _picked;
+
+  @override
   Widget build(BuildContext context) {
-    final palette = SkyPalette.of(kindOfDay(hours));
-    final texts = palette.theme.textTheme;
+    final _Day(:day, :hours, :city) = widget;
+    final picked = _picked;
     return SkyPage(
-      palette: palette,
+      palette: picked == null
+          ? SkyPalette.of(kindOfDay(hours))
+          : SkyPalette.ofHour(hours[picked]),
       child: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -81,17 +93,24 @@ class _Day extends StatelessWidget {
               const SizedBox(height: 14),
               Semantics(
                 header: true,
-                child: Text(
+                child: _Text(
                   DateFormat.EEEE().format(day.date),
-                  style: texts.headlineSmall,
+                  style: (texts) => texts.headlineSmall,
                 ),
               ),
               const SizedBox(height: 20),
               _HighAndLow(day),
               const SizedBox(height: 22),
-              Text(describeDay(day, hours), style: texts.headlineMedium),
+              _Text(
+                describeDay(day, hours),
+                style: (texts) => texts.headlineMedium,
+              ),
               const SizedBox(height: 28),
-              HourlyChart(hours: hours, initialIndex: 12),
+              HourlyChart(
+                hours: hours,
+                selected: picked ?? math.min(12, hours.length - 1),
+                onSelected: (index) => setState(() => _picked = index),
+              ),
               const SizedBox(height: 28),
               FactGrid([
                 ('Feels like', formatDegrees(day.feelsLikeMax)),
@@ -110,6 +129,18 @@ class _Day extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Text in the colours of the page around it.
+class _Text extends StatelessWidget {
+  const _Text(this.text, {required this.style});
+
+  final String text;
+  final TextStyle? Function(TextTheme texts) style;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: style(Theme.of(context).textTheme));
 }
 
 class _BackButton extends StatelessWidget {

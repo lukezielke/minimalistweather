@@ -15,13 +15,21 @@ void main() {
   ).next24Hours(DateTime.utc(2026, 12, 23));
 
   Future<Rect> pump(WidgetTester tester) async {
+    var selected = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: Column(
               children: [
-                HourlyChart(hours: hours, startsNow: true),
+                StatefulBuilder(
+                  builder: (_, setState) => HourlyChart(
+                    hours: hours,
+                    startsNow: true,
+                    selected: selected,
+                    onSelected: (index) => setState(() => selected = index),
+                  ),
+                ),
                 const SizedBox(height: 2000),
               ],
             ),

@@ -9,50 +9,34 @@ import 'format.dart';
 /// The temperature as a curve and the chance of rain as bars.
 ///
 /// Tapping or dragging sideways picks the hour that is described above.
-class HourlyChart extends StatefulWidget {
+class HourlyChart extends StatelessWidget {
   const HourlyChart({
     super.key,
     required this.hours,
+    required this.selected,
+    required this.onSelected,
     this.startsNow = false,
-    this.initialIndex = 0,
   });
 
-  final List<HourlyWeather> hours;
-
-  /// Whether the first hour is the current one.
-  final bool startsNow;
-  final int initialIndex;
-
-  @override
-  State<HourlyChart> createState() => _HourlyChartState();
-}
-
-class _HourlyChartState extends State<HourlyChart> {
   static const _height = 168.0;
   static const _hoursPerLabel = 6;
 
-  late int _selected = _clamp(widget.initialIndex);
+  final List<HourlyWeather> hours;
 
-  int get _last => widget.hours.length - 1;
+  /// The index of the picked hour.
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  /// Whether the first hour is the current one.
+  final bool startsNow;
+
+  int get _last => hours.length - 1;
   int _clamp(int index) => index.clamp(0, _last);
 
-  @override
-  void didUpdateWidget(HourlyChart oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.hours.first.time != widget.hours.first.time) {
-      _selected = _clamp(widget.initialIndex);
-    }
-    _selected = _clamp(_selected);
-  }
+  void _select(int index) => onSelected(_clamp(index));
 
-  void _select(int index) {
-    final selected = _clamp(index);
-    if (selected != _selected) setState(() => _selected = selected);
-  }
-
-  String _timeOf(int index) => widget.startsNow && index == 0
-      ? 'Now'
-      : formatTime(widget.hours[index].time);
+  String _timeOf(int index) =>
+      startsNow && index == 0 ? 'Now' : formatTime(hours[index].time);
 
   String _rainOf(HourlyWeather hour) {
     final chance = hour.precipitationProbability;
@@ -60,7 +44,7 @@ class _HourlyChartState extends State<HourlyChart> {
   }
 
   String _describe(int index) {
-    final hour = widget.hours[index];
+    final hour = hours[index];
     return [
       _timeOf(index),
       formatDegrees(hour.temperature),
@@ -76,17 +60,17 @@ class _HourlyChartState extends State<HourlyChart> {
     final secondary = theme.textTheme.bodyLarge!.copyWith(
       color: colors.onSurfaceVariant,
     );
-    final hour = widget.hours[_selected];
+    final hour = hours[selected];
     return Semantics(
       container: true,
       excludeSemantics: true,
       slider: true,
       label: 'Hour',
-      value: _describe(_selected),
-      increasedValue: _describe(_clamp(_selected + 1)),
-      decreasedValue: _describe(_clamp(_selected - 1)),
-      onIncrease: () => _select(_selected + 1),
-      onDecrease: () => _select(_selected - 1),
+      value: _describe(selected),
+      increasedValue: _describe(_clamp(selected + 1)),
+      decreasedValue: _describe(_clamp(selected - 1)),
+      onIncrease: () => _select(selected + 1),
+      onDecrease: () => _select(selected - 1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -109,7 +93,7 @@ class _HourlyChartState extends State<HourlyChart> {
               ),
               Text(
                 [
-                  _timeOf(_selected),
+                  _timeOf(selected),
                   _rainOf(hour),
                 ].where((part) => part.isNotEmpty).join(', '),
                 style: secondary,
@@ -135,8 +119,8 @@ class _HourlyChartState extends State<HourlyChart> {
                       child: CustomPaint(
                         size: Size(width, _height),
                         painter: _ChartPainter(
-                          hours: widget.hours,
-                          selected: _selected,
+                          hours: hours,
+                          selected: selected,
                           color: colors.onSurface,
                           lineColor: colors.outlineVariant,
                         ),
@@ -154,7 +138,7 @@ class _HourlyChartState extends State<HourlyChart> {
                                     math.min(_hoursPerLabel, _last - i) /
                                     _last,
                           child: Text(
-                            formatTime(widget.hours[i].time),
+                            formatTime(hours[i].time),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.fade,

@@ -107,6 +107,36 @@ void main() {
     await expectLater(load(), throwsMessage('services are disabled'));
   });
 
+  test('knows which settings help', () async {
+    Matcher throwsSettings(SettingsPage? page) => throwsA(
+      isA<WeatherException>().having((e) => e.settings, 'settings', page),
+    );
+    geolocator.permission = LocationPermission.denied;
+    await expectLater(load(), throwsSettings(null));
+
+    geolocator.permission = LocationPermission.deniedForever;
+    await expectLater(load(), throwsSettings(SettingsPage.app));
+
+    geolocator.serviceEnabled = false;
+    await expectLater(load(), throwsSettings(SettingsPage.location));
+  });
+
+  test('uses the last position only if it is recent', () async {
+    geolocator.last = _position(
+      latitude: 48.2,
+      time: DateTime.now().subtract(const Duration(minutes: 5)),
+    );
+    await load();
+    expect(requests.last.url.queryParameters['latitude'], '48.2');
+
+    geolocator.last = _position(
+      latitude: 48.2,
+      time: DateTime.now().subtract(const Duration(minutes: 20)),
+    );
+    await load();
+    expect(requests.last.url.queryParameters['latitude'], '52.5');
+  });
+
   test('gives up if there is no position in time', () async {
     geolocator.error = TimeoutException('no fix');
 
@@ -121,12 +151,32 @@ void main() {
   });
 }
 
+Position _position({required double latitude, required DateTime time}) =>
+    Position(
+      latitude: latitude,
+      longitude: 13.4,
+      timestamp: time,
+      accuracy: 1,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+
 class _FakeGeolocator extends GeolocatorPlatform {
   bool serviceEnabled = true;
   LocationPermission permission = LocationPermission.whileInUse;
   LocationPermission requestedPermission = LocationPermission.denied;
   Exception? error;
   LocationSettings? settings;
+  Position? last;
+
+  @override
+  Future<Position?> getLastKnownPosition({
+    bool forceLocationManager = false,
+  }) async => last;
 
   @override
   Future<bool> isLocationServiceEnabled() async => serviceEnabled;
@@ -143,18 +193,7 @@ class _FakeGeolocator extends GeolocatorPlatform {
   }) async {
     settings = locationSettings;
     if (error case final error?) throw error;
-    return Position(
-      latitude: 52.5,
-      longitude: 13.4,
-      timestamp: DateTime(2026),
-      accuracy: 1,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: 0,
-      speedAccuracy: 0,
-    );
+    return _position(latitude: 52.5, time: DateTime(2026));
   }
 }
 

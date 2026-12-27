@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_exception.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/pages/home_page.dart';
-import 'package:minimal_weather/widgets/loading_dots.dart';
+import 'package:minimal_weather/services/saved_reports.dart';
+import 'package:minimal_weather/theme/sky_palette.dart';
+import 'package:minimal_weather/widgets/sky_page.dart';
 
 import '../weather_fixture.dart';
 
@@ -17,11 +20,13 @@ void main() {
   late DateTime now;
   late List<_Load> loads;
   late List<Place> stored;
+  late Map<int?, SavedReport> storedReports;
 
   setUp(() {
     now = DateTime.utc(2026, 12, 23, 12);
     loads = [];
     stored = [];
+    storedReports = {};
   });
 
   WeatherReport report(String city) => WeatherReport(
@@ -32,6 +37,28 @@ void main() {
     loadedAt: now,
   );
 
+  Future<void> writeReport(Place? place, SavedReport? report) async {
+    if (report == null) {
+      storedReports.remove(place?.id);
+    } else {
+      storedReports[place?.id] = report;
+    }
+  }
+
+  Widget app({SavedState? saved, Key? key}) => MaterialApp(
+    key: key,
+    home: HomePage(
+      saved: saved,
+      readSaved: () async => (places: [...stored], reports: {...storedReports}),
+      loadReport: (place) {
+        loads.add((place: place, result: Completer()));
+        return loads.last.result.future;
+      },
+      writePlaces: (places) async => stored = places,
+      writeReport: writeReport,
+    ),
+  );
+
   /// Runs [body] with a clock that shows [now].
   void testHomePage(String name, Future<void> Function(WidgetTester) body) {
     testWidgets(name, (tester) async {
@@ -39,18 +66,7 @@ void main() {
       tester.view.physicalSize = const Size(400, 850);
       addTearDown(tester.view.reset);
       await withClock(Clock(() => now), () async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: HomePage(
-              loadReport: (place) {
-                loads.add((place: place, result: Completer()));
-                return loads.last.result.future;
-              },
-              readPlaces: () async => [...stored],
-              writePlaces: (places) async => stored = places,
-            ),
-          ),
-        );
+        await tester.pumpWidget(app());
         await tester.pump();
         await body(tester);
       });
@@ -83,18 +99,36 @@ void main() {
 
   Future<void> swipe(WidgetTester tester, double dx) async {
     await tester.flingFrom(const Offset(200, 200), Offset(dx, 0), 1200);
-    // The loading dots never settle.
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
 
   group('current location', () {
-    testHomePage('shows a loading indicator, then the weather', (tester) async {
-      expect(find.byType(LoadingDots), findsOneWidget);
+    double opacityOf(WidgetTester tester, String text) => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.text(text),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+
+    testHomePage('says that it is loading only after a while', (tester) async {
+      const text = 'Looking at the sky…';
+      expect(find.text('My location'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(opacityOf(tester, text), 0);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(opacityOf(tester, text), 1);
 
       await succeed(tester, 'Berlin');
 
-      expect(find.byType(LoadingDots), findsNothing);
+      expect(find.text(text), findsNothing);
       expect(find.text('Berlin'), findsOneWidget);
       expect(
         find.text(
@@ -110,7 +144,7 @@ void main() {
 
       await tester.tap(find.text('Try again'));
       await tester.pump();
-      expect(find.byType(LoadingDots), findsOneWidget);
+      expect(find.text('Looking at the sky…'), findsOneWidget);
 
       await succeed(tester, 'Berlin');
       expect(find.text('Berlin'), findsOneWidget);
@@ -164,6 +198,69 @@ void main() {
       await fail(tester, Exception('offline'));
 
       expect(find.text('Berlin'), findsOneWidget);
+      expect(find.textContaining('Updated'), findsNothing);
+    });
+
+    testHomePage('tells the age of old weather if a refresh fails', (
+      tester,
+    ) async {
+      await succeed(tester, 'Berlin');
+      final loaded = now.toLocal();
+      final time =
+          '${'${loaded.hour}'.padLeft(2, '0')}:'
+          '${'${loaded.minute}'.padLeft(2, '0')}';
+      now = now.add(const Duration(minutes: 61));
+      await resumeApp(tester);
+      expect(find.textContaining('Updated'), findsNothing);
+      await fail(tester, Exception('offline'));
+      expect(
+        find.textContaining(RegExp('^Updated .*at $time')),
+        findsOneWidget,
+      );
+
+      now = now.add(const Duration(hours: 22));
+      await resumeApp(tester);
+      await fail(tester, Exception('offline'));
+      expect(find.text('Updated yesterday at $time'), findsOneWidget);
+
+      await resumeApp(tester);
+      await succeed(tester, 'Berlin');
+      expect(find.textContaining('Updated'), findsNothing);
+    });
+
+    testHomePage('offers the settings and tries again afterwards', (
+      tester,
+    ) async {
+      final geolocator = GeolocatorPlatform.instance = _FakeGeolocator();
+      await fail(
+        tester,
+        const WeatherException('Off.', settings: SettingsPage.location),
+      );
+      expect(find.text('Try again'), findsNothing);
+
+      await tester.tap(find.text('Open settings'));
+      expect(geolocator.opened, ['location']);
+      await resumeApp(tester);
+      expect(loads, hasLength(2));
+
+      await fail(
+        tester,
+        const WeatherException('Denied.', settings: SettingsPage.app),
+      );
+      // Only once per visit to the settings.
+      await resumeApp(tester);
+      expect(loads, hasLength(2));
+      await tester.tap(find.text('Open settings'));
+      expect(geolocator.opened, ['location', 'app']);
+    });
+
+    testHomePage('offers to choose a city after a failure', (tester) async {
+      await fail(tester, Exception('offline'));
+
+      await tester.tap(find.text('Choose a city'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Search for a city'), findsOneWidget);
     });
 
     testHomePage("drops yesterday's weather if a refresh fails", (
@@ -194,6 +291,102 @@ void main() {
 
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('Updated just now'), findsNothing);
+    });
+  });
+
+  group('saved weather', () {
+    Color background(WidgetTester tester) => tester
+        .widget<ColoredBox>(
+          find
+              .descendant(
+                of: find.byType(SkyPage).last,
+                matching: find.byType(ColoredBox),
+              )
+              .first,
+        )
+        .color;
+
+    /// Starts the app again after [age], with what it stored before.
+    Future<void> restart(WidgetTester tester, Duration age) async {
+      stored = [vienna];
+      storedReports[vienna.id] = (
+        city: 'Vienna',
+        weather: report('Vienna').weather,
+        loadedAt: now,
+      );
+      await succeed(tester, 'Berlin');
+      now = now.add(age);
+      loads.clear();
+      await tester.pumpWidget(
+        app(
+          key: UniqueKey(),
+          saved: (places: [...stored], reports: {...storedReports}),
+        ),
+      );
+    }
+
+    testHomePage('is there in the first frame, then updated', (tester) async {
+      await restart(tester, const Duration(hours: 5));
+      expect(find.text('Berlin'), findsOneWidget);
+      expect(find.text('10°'), findsWidgets);
+      expect(find.textContaining('Rain until ten'), findsOneWidget);
+      expect(loads, hasLength(1));
+      // Fades from the colour of the start screen.
+      expect(background(tester), SkyPalette.neutral.background);
+      await tester.pumpAndSettle();
+      expect(background(tester), SkyPalette.rainNight.background);
+
+      loads.last.result.complete(
+        WeatherReport(
+          city: Future.value('Potsdam'),
+          weather: weatherOf(weatherJson(now, temperatures: {17: 14})),
+          loadedAt: now,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      // The old and new weather fade over.
+      expect(find.textContaining('Rain until ten'), findsOneWidget);
+      expect(find.text('Potsdam'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Rain until ten'), findsNothing);
+      expect(background(tester), SkyPalette.cloudyNight.background);
+      expect(storedReports[null]!.city, 'Potsdam');
+    });
+
+    testHomePage('is not loaded again within ten minutes', (tester) async {
+      await restart(tester, const Duration(minutes: 9));
+      await tester.pumpAndSettle();
+      expect(loads, isEmpty);
+    });
+
+    testHomePage('is not shown after a day', (tester) async {
+      await restart(tester, const Duration(hours: 24));
+      expect(find.text('My location'), findsOneWidget);
+      expect(loads, hasLength(1));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    });
+
+    testHomePage('is there at once when swiping to a city', (tester) async {
+      await restart(tester, const Duration(hours: 5));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(const Offset(300, 200));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-100, 0));
+      await tester.pump();
+      expect(find.text('Vienna'), findsOneWidget);
+      expect(background(tester), SkyPalette.rainNight.background);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testHomePage('is not shown gradually with reduced motion', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pump();
+      await restart(tester, const Duration(hours: 5));
+      expect(background(tester), SkyPalette.rainNight.background);
     });
   });
 
@@ -260,8 +453,9 @@ void main() {
               loads.add((place: place, result: Completer()));
               return loads.last.result.future;
             },
-            readPlaces: () async => stored,
+            readSaved: () async => (places: stored, reports: storedReports),
             writePlaces: (_) async {},
+            writeReport: writeReport,
           ),
         ),
       );
@@ -289,8 +483,10 @@ void main() {
               loads.add((place: place, result: Completer()));
               return report(place?.name ?? 'Berlin');
             },
-            readPlaces: () async => [...stored],
+            readSaved: () async =>
+                (places: [...stored], reports: storedReports),
             writePlaces: (places) async => stored = places,
+            writeReport: writeReport,
           ),
         ),
       );
@@ -324,4 +520,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+class _FakeGeolocator extends GeolocatorPlatform {
+  final opened = <String>[];
+
+  @override
+  Future<bool> openLocationSettings() async {
+    opened.add('location');
+    return true;
+  }
+
+  @override
+  Future<bool> openAppSettings() async {
+    opened.add('app');
+    return true;
+  }
 }

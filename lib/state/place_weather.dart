@@ -6,32 +6,72 @@ import 'package:flutter/foundation.dart';
 import '../models/place.dart';
 import '../models/weather_exception.dart';
 import '../models/weather_report.dart';
+import '../services/location.dart' as location;
+import '../services/saved_reports.dart';
 
 typedef LoadReport = Future<WeatherReport> Function(Place? place);
+typedef SaveReport = Future<void> Function(Place? place, SavedReport? report);
 
 /// Loads the weather of one place and keeps it fresh.
 class PlaceWeather extends ChangeNotifier {
-  PlaceWeather(this.place, this._loadReport);
+  PlaceWeather(this.place, {required this._loadReport, required this._save});
 
-  static const _maxAge = Duration(minutes: 10);
+  /// Older weather is loaded again.
+  static const _freshAge = Duration(minutes: 10);
+
+  /// Older weather is not shown at all.
+  static const _maxAge = Duration(hours: 24);
+
+  /// From this age on, the user should know that updating failed.
+  static const _notableAge = Duration(hours: 1);
 
   /// Null for the current location.
   final Place? place;
   final LoadReport _loadReport;
+  final SaveReport _save;
 
   bool _disposed = false;
+  bool _updateFailed = false;
+  bool _openedSettings = false;
   Future<bool>? _loading;
 
   WeatherReport? get report => _report;
   WeatherReport? _report;
 
   /// Only set while there is no [report].
-  String? get errorMessage => _errorMessage;
-  String? _errorMessage;
+  WeatherException? get error => _error;
+  WeatherException? _error;
 
   /// Null while the name of the current location is unknown.
   String? get city => place?.name ?? _city;
   String? _city;
+
+  /// When the weather was loaded, if it is notably old and can't be updated.
+  DateTime? get outdatedSince {
+    final report = _report;
+    return report != null && _updateFailed && _ageOf(report) > _notableAge
+        ? report.loadedAt
+        : null;
+  }
+
+  Duration _ageOf(WeatherReport report) =>
+      clock.now().difference(report.loadedAt);
+
+  /// Shows the weather from the last time the app ran, until it is updated.
+  void restore(SavedReport saved) {
+    final report = WeatherReport(
+      city: Future.value(saved.city),
+      weather: saved.weather,
+      loadedAt: saved.loadedAt,
+    );
+    if (_report != null || _ageOf(report) >= _maxAge) return;
+    // Loading may have been faster than reading, but not successful.
+    _updateFailed = _error != null;
+    _error = null;
+    _report = report;
+    _city = saved.city.isEmpty ? null : saved.city;
+    notifyListeners();
+  }
 
   /// Loads the weather unless that is already happening. Returns whether it
   /// succeeded.
@@ -40,14 +80,16 @@ class PlaceWeather extends ChangeNotifier {
   });
 
   Future<bool> _load() async {
-    if (_errorMessage != null) {
-      _errorMessage = null;
+    _openedSettings = false;
+    if (_error != null) {
+      _error = null;
       notifyListeners();
     }
     try {
       final report = await _loadReport(place);
       if (_disposed) return false;
       _report = report;
+      _updateFailed = false;
       _showCity(report);
       notifyListeners();
       return true;
@@ -63,32 +105,60 @@ class PlaceWeather extends ChangeNotifier {
     if (_disposed || _report != report) return;
     _city = city.isEmpty ? null : city;
     notifyListeners();
+    save();
   }
 
-  void _handleFailure(Object error) {
-    // Today's report is still useful if only refreshing it failed.
+  /// Stores the weather for the next time the app runs.
+  void save() {
     if (_report case final report?) {
-      final loaded = report.weather.localTime(report.loadedAt);
-      final now = report.weather.localTime(clock.now());
-      if (loaded.day == now.day && now.difference(loaded).inDays == 0) return;
+      _save(place, (
+        city: city ?? '',
+        weather: report.weather,
+        loadedAt: report.loadedAt,
+      ));
     }
-    _report = null;
-    _errorMessage = switch (error) {
-      WeatherException(:final message) => message,
-      _ => 'The weather could not be loaded. Are you online?',
-    };
+  }
+
+  void deleteSaved() => _save(place, null);
+
+  void _handleFailure(Object error) {
+    // A recent report is still useful if only refreshing it failed.
+    _updateFailed = true;
+    _dropOldReport();
+    if (_report == null) {
+      _error = error is WeatherException
+          ? error
+          : const WeatherException(
+              'The weather could not be loaded. Are you online?',
+            );
+    }
     notifyListeners();
+  }
+
+  void _dropOldReport() {
+    if (_report case final report? when _ageOf(report) >= _maxAge) {
+      _report = null;
+    }
+  }
+
+  /// Opens the system settings that can solve the [error].
+  Future<void> openSettings() async {
+    final page = _error?.settings;
+    if (page == null) return;
+    _openedSettings = true;
+    await location.openSettings(page);
   }
 
   /// Loads the weather if that hasn't been tried yet or was a while ago.
   void loadIfStale() {
     // After a failure, the user decides when to try again. Doing it on resume
     // would reopen the permission dialog right after it was declined.
-    if (_errorMessage != null) return;
-    final report = _report;
-    if (report == null || clock.now().difference(report.loadedAt) > _maxAge) {
-      load();
-    }
+    if (_error != null && !_openedSettings) return;
+    if (_report case final report? when _ageOf(report) <= _freshAge) return;
+    final hadReport = _report != null;
+    _dropOldReport();
+    if (hadReport && _report == null) notifyListeners();
+    load();
   }
 
   @override

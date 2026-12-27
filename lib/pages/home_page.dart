@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/place.dart';
 import '../services/saved_places.dart';
+import '../services/saved_reports.dart';
 import '../services/weather_report_loader.dart';
 import '../state/place_weather.dart';
 import '../state/places.dart';
@@ -12,15 +13,22 @@ import 'place_page.dart';
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
+    this.saved,
+    this.readSaved = readSavedState,
     this.loadReport = loadWeatherReport,
-    this.readPlaces = readSavedPlaces,
     this.writePlaces = writeSavedPlaces,
+    this.writeReport = writeSavedReport,
   });
+
+  /// What the app remembers from the last time it ran, or null if that still
+  /// has to be read with [readSaved].
+  final SavedState? saved;
+  final Future<SavedState> Function() readSaved;
 
   /// These are replaced by tests.
   final LoadReport loadReport;
-  final Future<List<Place>> Function() readPlaces;
   final Future<void> Function(List<Place> places) writePlaces;
+  final SaveReport writeReport;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -31,22 +39,32 @@ class _HomePageState extends State<HomePage> {
   late final AppLifecycleListener _lifecycleListener;
   late final Places _places;
   int _index = 0;
+  bool _isFirstFrame = true;
 
   @override
   void initState() {
     super.initState();
-    _places = Places(loadReport: widget.loadReport, save: widget.writePlaces);
+    _places = Places(
+      loadReport: widget.loadReport,
+      savePlaces: widget.writePlaces,
+      saveReport: widget.writeReport,
+    );
     _lifecycleListener = AppLifecycleListener(
       // The open city may just have been removed on the page above.
       onResume: () => _places.items.elementAtOrNull(_index)?.loadIfStale(),
     );
-    _places.items.first.load();
-    _restorePlaces();
+    if (widget.saved case final saved?) {
+      _places.restore(saved);
+    } else {
+      _restoreLater();
+    }
+    _places.items.first.loadIfStale();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _isFirstFrame = false);
   }
 
-  Future<void> _restorePlaces() async {
-    final places = await widget.readPlaces();
-    if (mounted) _places.restore(places);
+  Future<void> _restoreLater() async {
+    final saved = await widget.readSaved();
+    if (mounted) _places.restore(saved);
   }
 
   @override
@@ -93,6 +111,7 @@ class _HomePageState extends State<HomePage> {
             weather: items[index],
             index: index,
             count: items.length,
+            isLaunching: _isFirstFrame,
             onOpenCities: _openCities,
           ),
         );

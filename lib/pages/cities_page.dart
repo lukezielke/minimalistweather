@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/place.dart';
 import '../models/weather_story.dart';
@@ -11,6 +12,7 @@ import '../state/places.dart';
 import '../theme/sky_palette.dart';
 import '../widgets/format.dart';
 import '../widgets/loading_dots.dart';
+import '../widgets/reveal.dart';
 import '../widgets/sky_page.dart';
 
 /// Lists the saved cities and finds new ones.
@@ -41,7 +43,12 @@ class _CitiesPageState extends State<CitiesPage> {
   static const _searchDelay = Duration(milliseconds: 350);
 
   final _query = TextEditingController();
+
+  /// How long removing a city can be undone.
+  static const _undoTime = Duration(seconds: 5);
+
   Timer? _searchTimer;
+  Timer? _undoTimer;
 
   /// Null while searching.
   List<Place>? _results;
@@ -60,6 +67,8 @@ class _CitiesPageState extends State<CitiesPage> {
   @override
   void dispose() {
     _searchTimer?.cancel();
+    _undoTimer?.cancel();
+    widget.places.forgetRemoved();
     _query.dispose();
     super.dispose();
   }
@@ -82,6 +91,19 @@ class _CitiesPageState extends State<CitiesPage> {
     } catch (_) {
       if (mounted && query == _query.text) setState(() => _searchFailed = true);
     }
+  }
+
+  void _remove(PlaceWeather item) {
+    _undoTimer?.cancel();
+    widget.places.remove(item);
+    // With a screen reader, it can take longer to get to the button.
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _undoTimer = Timer(_undoTime, () => setState(widget.places.forgetRemoved));
+  }
+
+  void _undoRemove() {
+    _undoTimer?.cancel();
+    widget.places.undoRemove();
   }
 
   void _add(Place place) {
@@ -166,7 +188,12 @@ class _CitiesPageState extends State<CitiesPage> {
                       failed: _searchFailed,
                       onPicked: _add,
                     )
-                  : _SavedCities(places: widget.places, shown: widget.shown),
+                  : _SavedCities(
+                      places: widget.places,
+                      shown: widget.shown,
+                      onRemove: _remove,
+                      onUndo: _undoRemove,
+                    ),
             ),
           ],
         ),
@@ -191,7 +218,10 @@ class _SearchResults extends StatelessWidget {
     final results = this.results;
     if (failed) return const _Hint('The search failed. Are you online?');
     if (results == null) {
-      return const Align(alignment: Alignment.topCenter, child: LoadingDots());
+      return const Align(
+        alignment: Alignment.topCenter,
+        child: Reveal(delay: Duration(milliseconds: 600), child: LoadingDots()),
+      );
     }
     if (results.isEmpty) return const _Hint('No city found.');
     return ListView.builder(
@@ -219,30 +249,98 @@ class _Hint extends StatelessWidget {
 }
 
 class _SavedCities extends StatelessWidget {
-  const _SavedCities({required this.places, required this.shown});
+  const _SavedCities({
+    required this.places,
+    required this.shown,
+    required this.onRemove,
+    required this.onUndo,
+  });
 
   final Places places;
   final PlaceWeather shown;
+  final ValueChanged<PlaceWeather> onRemove;
+  final VoidCallback onUndo;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: places,
       builder: (context, _) {
-        final items = places.items;
-        return ListView.builder(
+        final [location, ...cities] = places.itemsAndRemoved;
+        return ReorderableListView.builder(
           padding: EdgeInsets.only(
             bottom: MediaQuery.paddingOf(context).bottom,
           ),
-          itemCount: items.length,
-          itemBuilder: (context, index) => _SavedCity(
-            items[index],
-            key: ObjectKey(items[index]),
-            isShown: items[index] == shown,
-            onRemove: () => places.remove(items[index]),
+          header: _SavedCity(location, isShown: location == shown),
+          itemCount: cities.length,
+          // The location is not part of these positions.
+          onReorderItem: (from, to) => places.move(from + 1, to + 1),
+          onReorderStart: (_) => HapticFeedback.selectionClick(),
+          proxyDecorator: (child, _, _) => Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: child,
           ),
+          itemBuilder: (context, index) {
+            final city = cities[index];
+            return city == places.removed
+                ? _RemovedCity(
+                    city.city ?? '',
+                    key: ObjectKey(city),
+                    onUndo: onUndo,
+                  )
+                : _SavedCity(
+                    city,
+                    key: ObjectKey(city),
+                    isShown: city == shown,
+                    onRemove: () => onRemove(city),
+                  );
+          },
         );
       },
+    );
+  }
+}
+
+/// Stands in for a city that was just removed.
+class _RemovedCity extends StatelessWidget {
+  const _RemovedCity(this.name, {super.key, required this.onUndo});
+
+  final String name;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 72),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '$name removed',
+                style: theme.textTheme.bodyLarge!.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onUndo,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              textStyle: theme.textTheme.bodyLarge,
+            ),
+            child: const Text('Undo'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -252,12 +350,14 @@ class _SavedCity extends StatelessWidget {
     this.weather, {
     super.key,
     required this.isShown,
-    required this.onRemove,
+    this.onRemove,
   });
 
   final PlaceWeather weather;
   final bool isShown;
-  final VoidCallback onRemove;
+
+  /// Null for the current location, which stays.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -272,12 +372,12 @@ class _SavedCity extends StatelessWidget {
           subtitle: [
             if (isLocation && city != null) 'My location',
             if (hours != null) summarizeNext(hours),
-            if (weather.errorMessage != null) 'Not available',
+            if (weather.error != null) 'Not available',
           ].join(' · '),
           value: hours == null ? '' : formatDegrees(hours.first.temperature),
           isShown: isShown,
           onTap: () => Navigator.of(context).pop(weather),
-          onRemove: isLocation ? null : onRemove,
+          onRemove: onRemove,
         );
       },
     );

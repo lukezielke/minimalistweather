@@ -17,7 +17,11 @@ enum WeatherKind {
 
 /// How the weather is grouped and described.
 class WeatherCondition {
-  const WeatherCondition({required this.kind, required this.description});
+  const WeatherCondition({
+    required this.code,
+    required this.kind,
+    required this.description,
+  });
 
   /// Looks up a WMO weather interpretation code.
   ///
@@ -50,9 +54,11 @@ class WeatherCondition {
       96 || 99 => (WeatherKind.storm, 'Thunderstorm, hail'),
       _ => throw FormatException('Unknown weather code', code),
     };
-    return WeatherCondition(kind: kind, description: description);
+    return WeatherCondition(code: code, kind: kind, description: description);
   }
 
+  /// The WMO weather interpretation code.
+  final int code;
   final WeatherKind kind;
   final String description;
 }

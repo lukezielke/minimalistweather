@@ -18,6 +18,13 @@ class Weather {
     daily: DailyWeather.listFromJson(json['daily'] as Map<String, dynamic>),
   );
 
+  /// The same format as [Weather.fromJson] reads, to store the forecast.
+  Map<String, dynamic> toJson() => {
+    'utc_offset_seconds': utcOffset.inSeconds,
+    'hourly': HourlyWeather.listToJson(hourly),
+    'daily': DailyWeather.listToJson(daily),
+  };
+
   final Duration utcOffset;
 
   /// One entry per hour, starting at midnight of the day it was loaded.
@@ -108,6 +115,20 @@ class HourlyWeather {
         windSpeed: (json['wind_speed_10m'][i] as num).toDouble(),
       ),
   ];
+
+  static Map<String, dynamic> listToJson(List<HourlyWeather> hours) => {
+    'time': [for (final hour in hours) _formatTime(hour.time)],
+    'is_day': [for (final hour in hours) hour.isDay ? 1 : 0],
+    'weather_code': [for (final hour in hours) hour.condition.code],
+    'temperature_2m': [for (final hour in hours) hour.temperature],
+    'apparent_temperature': [for (final hour in hours) hour.feelsLike],
+    'precipitation': [for (final hour in hours) hour.precipitation],
+    'precipitation_probability': [
+      for (final hour in hours) hour.precipitationProbability,
+    ],
+    'relative_humidity_2m': [for (final hour in hours) hour.humidity],
+    'wind_speed_10m': [for (final hour in hours) hour.windSpeed],
+  };
 }
 
 class DailyWeather {
@@ -163,6 +184,23 @@ class DailyWeather {
         humidityMean: (json['relative_humidity_2m_mean'][i] as num).round(),
       ),
   ];
+
+  static Map<String, dynamic> listToJson(List<DailyWeather> days) => {
+    'time': [for (final day in days) _formatTime(day.date).substring(0, 10)],
+    'weather_code': [for (final day in days) day.condition.code],
+    'temperature_2m_max': [for (final day in days) day.temperatureMax],
+    'temperature_2m_min': [for (final day in days) day.temperatureMin],
+    'apparent_temperature_max': [for (final day in days) day.feelsLikeMax],
+    'sunrise': [for (final day in days) _formatTime(day.sunrise)],
+    'sunset': [for (final day in days) _formatTime(day.sunset)],
+    'uv_index_max': [for (final day in days) day.uvIndexMax],
+    'precipitation_sum': [for (final day in days) day.precipitationSum],
+    'wind_speed_10m_max': [for (final day in days) day.windSpeedMax],
+    'relative_humidity_2m_mean': [for (final day in days) day.humidityMean],
+  };
 }
 
 DateTime _parseTime(String text) => DateTime.parse('${text}Z');
+
+/// Like 2026-12-23T08:15.
+String _formatTime(DateTime time) => time.toIso8601String().substring(0, 16);

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/weather.dart';
 import '../models/weather_story.dart';
@@ -9,7 +10,7 @@ import 'format.dart';
 /// The temperature as a curve and the chance of rain as bars.
 ///
 /// Tapping or dragging sideways picks the hour that is described above.
-class HourlyChart extends StatelessWidget {
+class HourlyChart extends StatefulWidget {
   const HourlyChart({
     super.key,
     required this.hours,
@@ -17,9 +18,6 @@ class HourlyChart extends StatelessWidget {
     required this.onSelected,
     this.startsNow = false,
   });
-
-  static const _height = 168.0;
-  static const _hoursPerLabel = 6;
 
   final List<HourlyWeather> hours;
 
@@ -30,13 +28,40 @@ class HourlyChart extends StatelessWidget {
   /// Whether the first hour is the current one.
   final bool startsNow;
 
-  int get _last => hours.length - 1;
+  @override
+  State<HourlyChart> createState() => _HourlyChartState();
+}
+
+class _HourlyChartState extends State<HourlyChart> {
+  static const _height = 168.0;
+  static const _hoursPerLabel = 6;
+
+  int get _last => widget.hours.length - 1;
   int _clamp(int index) => index.clamp(0, _last);
 
-  void _select(int index) => onSelected(_clamp(index));
+  /// The hour that was touched last, which the page only passes back as
+  /// selected with the next frame.
+  int? _touched;
 
-  String _timeOf(int index) =>
-      startsNow && index == 0 ? 'Now' : formatTime(hours[index].time);
+  @override
+  void didUpdateWidget(HourlyChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _touched = null;
+  }
+
+  void _select(int index) => widget.onSelected(_clamp(index));
+
+  /// Like [_select], with a tick to feel for each new hour.
+  void _touch(int index) {
+    final hour = _clamp(index);
+    if (hour != (_touched ?? widget.selected)) HapticFeedback.selectionClick();
+    _touched = hour;
+    _select(hour);
+  }
+
+  String _timeOf(int index) => widget.startsNow && index == 0
+      ? 'Now'
+      : formatTime(widget.hours[index].time);
 
   String _rainOf(HourlyWeather hour) {
     final chance = hour.precipitationProbability;
@@ -44,7 +69,7 @@ class HourlyChart extends StatelessWidget {
   }
 
   String _describe(int index) {
-    final hour = hours[index];
+    final hour = widget.hours[index];
     return [
       _timeOf(index),
       formatDegrees(hour.temperature),
@@ -60,17 +85,17 @@ class HourlyChart extends StatelessWidget {
     final secondary = theme.textTheme.bodyLarge!.copyWith(
       color: colors.onSurfaceVariant,
     );
-    final hour = hours[selected];
+    final hour = widget.hours[widget.selected];
     return Semantics(
       container: true,
       excludeSemantics: true,
       slider: true,
       label: 'Hour',
-      value: _describe(selected),
-      increasedValue: _describe(_clamp(selected + 1)),
-      decreasedValue: _describe(_clamp(selected - 1)),
-      onIncrease: () => _select(selected + 1),
-      onDecrease: () => _select(selected - 1),
+      value: _describe(widget.selected),
+      increasedValue: _describe(_clamp(widget.selected + 1)),
+      decreasedValue: _describe(_clamp(widget.selected - 1)),
+      onIncrease: () => _select(widget.selected + 1),
+      onDecrease: () => _select(widget.selected - 1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -93,7 +118,7 @@ class HourlyChart extends StatelessWidget {
               ),
               Text(
                 [
-                  _timeOf(selected),
+                  _timeOf(widget.selected),
                   _rainOf(hour),
                 ].where((part) => part.isNotEmpty).join(', '),
                 style: secondary,
@@ -105,7 +130,7 @@ class HourlyChart extends StatelessWidget {
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               void selectAt(Offset position) =>
-                  _select((position.dx / width * _last).round());
+                  _touch((position.dx / width * _last).round());
               return Column(
                 children: [
                   GestureDetector(
@@ -119,8 +144,8 @@ class HourlyChart extends StatelessWidget {
                       child: CustomPaint(
                         size: Size(width, _height),
                         painter: _ChartPainter(
-                          hours: hours,
-                          selected: selected,
+                          hours: widget.hours,
+                          selected: widget.selected,
                           color: colors.onSurface,
                           lineColor: colors.outlineVariant,
                         ),
@@ -138,7 +163,7 @@ class HourlyChart extends StatelessWidget {
                                     math.min(_hoursPerLabel, _last - i) /
                                     _last,
                           child: Text(
-                            formatTime(hours[i].time),
+                            formatTime(widget.hours[i].time),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.fade,

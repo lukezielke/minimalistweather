@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/weather.dart';
+import '../models/weather_exception.dart';
 import '../models/weather_report.dart';
 import '../models/weather_story.dart';
 import '../state/place_weather.dart';
@@ -14,17 +15,18 @@ import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
 import '../widgets/format.dart';
 import '../widgets/hourly_chart.dart';
-import '../widgets/loading_dots.dart';
+import '../widgets/reveal.dart';
 import '../widgets/sky_page.dart';
 import 'day_page.dart';
 
 /// The weather at one place: now, and further down the days ahead.
-class PlacePage extends StatelessWidget {
+class PlacePage extends StatefulWidget {
   const PlacePage({
     super.key,
     required this.weather,
     required this.index,
     required this.count,
+    this.isLaunching = false,
     required this.onOpenCities,
   });
 
@@ -33,56 +35,131 @@ class PlacePage extends StatelessWidget {
   /// The position among all [count] places.
   final int index;
   final int count;
+
+  /// Whether this is the first thing the app shows. It then fades from the
+  /// colour of the start screen.
+  final bool isLaunching;
   final VoidCallback onOpenCities;
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: weather,
-      builder: (context, _) {
-        final header = _Header(
-          city: weather.city ?? 'My location',
-          index: index,
-          count: count,
-          onOpenCities: onOpenCities,
-        );
-        if (weather.report case final report?) {
-          return _Report(
-            report: report,
-            city: weather.city ?? 'My location',
-            header: header,
-            onRefresh: weather.load,
-          );
-        }
-        return SkyPage(
-          palette: SkyPalette.neutral,
-          child: SafeArea(
-            child: Padding(
-              padding: _pagePadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  header,
-                  Expanded(
-                    child: switch (weather.errorMessage) {
-                      final message? => Align(
-                        alignment: Alignment.centerLeft,
-                        child: _ErrorMessage(message, onRetry: weather.load),
-                      ),
-                      null => const Center(child: LoadingDots()),
-                    },
+  State<PlacePage> createState() => _PlacePageState();
+}
+
+class _PlacePageState extends State<PlacePage> {
+  /// Whether the weather appears on an empty page, so that it should fade in.
+  late bool _startsEmpty = widget.isLaunching;
+
+  /// Null until an hour is picked, which then decides the colour of the page.
+  DateTime? _pickedTime;
+
+  void _pick(DateTime? time) {
+    if (time != _pickedTime) setState(() => _pickedTime = time);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.weather,
+    builder: (context, _) => _buildPage(),
+  );
+
+  Widget _buildPage() {
+    final PlacePage(:weather, :index, :count, :onOpenCities) = widget;
+    final city = weather.city ?? 'My location';
+    final header = _Header(
+      city: city,
+      index: index,
+      count: count,
+      onOpenCities: onOpenCities,
+    );
+    var palette = SkyPalette.neutral;
+    final Widget child;
+    if (weather.report case final report?) {
+      final hours = report.weather.next24Hours(clock.now());
+      // Not found if nothing was picked, or if that hour has passed.
+      final picked = hours.indexWhere((hour) => hour.time == _pickedTime);
+      palette = picked < 0
+          ? SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay)
+          : SkyPalette.ofHour(hours[picked]);
+      child = _Report(
+        report: report,
+        hours: hours,
+        city: city,
+        header: header,
+        outdatedSince: weather.outdatedSince,
+        fadesIn: _startsEmpty,
+        selectedHour: math.max(0, picked),
+        onHourPicked: _pick,
+        onRefresh: weather.load,
+      );
+    } else {
+      _startsEmpty = true;
+      _pickedTime = null;
+      child = SafeArea(
+        child: Padding(
+          padding: _pagePadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              Expanded(
+                child: switch (weather.error) {
+                  final error? => Align(
+                    alignment: Alignment.centerLeft,
+                    child: _ErrorMessage(
+                      error,
+                      onRetry: weather.load,
+                      onOpenSettings: weather.openSettings,
+                      onOpenCities: onOpenCities,
+                    ),
                   ),
-                ],
+                  null => const _Loading(),
+                },
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      );
+    }
+    return SkyPage(
+      palette: palette,
+      initialPalette: widget.isLaunching ? SkyPalette.neutral : null,
+      child: child,
     );
   }
 }
 
 const _pagePadding = EdgeInsets.fromLTRB(28, 24, 28, 0);
+
+double _gapBelowHeader(BuildContext context) =>
+    MediaQuery.sizeOf(context).height * 0.08;
+const _gapBelowTemperature = 32.0;
+
+/// An empty page. Only if loading takes a while, it says so where the weather
+/// will be described.
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = Theme.of(context).textTheme;
+    final temperature = texts.displayLarge!;
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        top:
+            _gapBelowHeader(context) +
+            temperature.fontSize! * temperature.height! +
+            _gapBelowTemperature,
+      ),
+      child: Reveal(
+        delay: const Duration(seconds: 1),
+        child: Semantics(
+          liveRegion: true,
+          child: Text('Looking at the sky…', style: texts.headlineLarge),
+        ),
+      ),
+    );
+  }
+}
 
 /// The name of the city, which opens the list of cities, and a dot per place.
 class _Header extends StatelessWidget {
@@ -146,10 +223,17 @@ class _Header extends StatelessWidget {
 }
 
 class _ErrorMessage extends StatelessWidget {
-  const _ErrorMessage(this.message, {required this.onRetry});
+  const _ErrorMessage(
+    this.error, {
+    required this.onRetry,
+    required this.onOpenSettings,
+    required this.onOpenCities,
+  });
 
-  final String message;
+  final WeatherException error;
   final VoidCallback onRetry;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenCities;
 
   @override
   Widget build(BuildContext context) {
@@ -158,16 +242,32 @@ class _ErrorMessage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(message, style: theme.textTheme.headlineMedium),
+          Text(error.message, style: theme.textTheme.headlineMedium),
           const SizedBox(height: 24),
-          OutlinedButton(
-            onPressed: onRetry,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              side: BorderSide(color: theme.colorScheme.onSurface),
-              textStyle: theme.textTheme.bodyLarge,
-            ),
-            child: const Text('Try again'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: error.settings == null ? onRetry : onOpenSettings,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  side: BorderSide(color: theme.colorScheme.onSurface),
+                  textStyle: theme.textTheme.bodyLarge,
+                ),
+                child: Text(
+                  error.settings == null ? 'Try again' : 'Open settings',
+                ),
+              ),
+              TextButton(
+                onPressed: onOpenCities,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  textStyle: theme.textTheme.bodyLarge,
+                ),
+                child: const Text('Choose a city'),
+              ),
+            ],
           ),
         ],
       ),
@@ -178,14 +278,30 @@ class _ErrorMessage extends StatelessWidget {
 class _Report extends StatefulWidget {
   const _Report({
     required this.report,
+    required this.hours,
     required this.city,
     required this.header,
+    required this.outdatedSince,
+    required this.fadesIn,
+    required this.selectedHour,
+    required this.onHourPicked,
     required this.onRefresh,
   });
 
   final WeatherReport report;
+
+  /// The next 24 hours.
+  final List<HourlyWeather> hours;
   final String city;
   final Widget header;
+
+  /// Null unless the weather is old and can't be updated.
+  final DateTime? outdatedSince;
+  final bool fadesIn;
+  final int selectedHour;
+
+  /// Called with null to return to now.
+  final ValueChanged<DateTime?> onHourPicked;
   final Future<bool> Function() onRefresh;
 
   @override
@@ -198,9 +314,6 @@ class _ReportState extends State<_Report> {
   final _refreshText = ValueNotifier('');
   Timer? _hideRefreshText;
 
-  /// Null until an hour is picked, which then decides the colour of the page.
-  DateTime? _pickedTime;
-
   @override
   void initState() {
     super.initState();
@@ -210,9 +323,7 @@ class _ReportState extends State<_Report> {
   void _onScroll() {
     _isAtTop.value = _scrollController.offset < 40;
     // The first screen is about now, so its colour should be too.
-    if (_isAtTop.value && _pickedTime != null) {
-      setState(() => _pickedTime = null);
-    }
+    if (_isAtTop.value) widget.onHourPicked(null);
   }
 
   @override
@@ -282,67 +393,62 @@ class _ReportState extends State<_Report> {
   Widget build(BuildContext context) {
     final weather = widget.report.weather;
     final now = clock.now();
-    final hours = weather.next24Hours(now);
+    final hours = widget.hours;
     final today = weather.dayAt(now);
     final days = weather.daysAfter(now);
-    // Not found if nothing was picked, or if that hour has passed.
-    final picked = hours.indexWhere((hour) => hour.time == _pickedTime);
-    return SkyPage(
-      palette: picked < 0
-          ? SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay)
-          : SkyPalette.ofHour(hours[picked]),
-      child: Stack(
-        children: [
-          Positioned(
-            top: MediaQuery.paddingOf(context).top + 4,
-            left: 0,
-            right: 0,
-            child: _RefreshText(_refreshText),
-          ),
-          RefreshIndicator.noSpinner(
-            onRefresh: _refresh,
-            onStatusChange: _onRefreshStatus,
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                controller: _scrollController,
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight,
-                      ),
-                      child: _Now(
-                        header: widget.header,
-                        temperature: hours.first.temperature,
-                        story: describeNext(hours, today),
-                        isAtTop: _isAtTop,
-                        onScrollDown: _scrollDown,
-                      ),
+    return Stack(
+      children: [
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 4,
+          left: 0,
+          right: 0,
+          child: _RefreshText(_refreshText),
+        ),
+        RefreshIndicator.noSpinner(
+          onRefresh: _refresh,
+          onStatusChange: _onRefreshStatus,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
                     ),
-                    SafeArea(
-                      top: false,
-                      child: _Ahead(
-                        weather: weather,
-                        hours: hours,
-                        today: today,
-                        days: days,
-                        selectedHour: math.max(0, picked),
-                        onHourSelected: (index) =>
-                            setState(() => _pickedTime = hours[index].time),
-                        onOpenDay: (index) => _openDay(days, index),
-                      ),
+                    child: _Now(
+                      header: widget.header,
+                      temperature: hours.first.temperature,
+                      story: describeNext(hours, today),
+                      outdatedSince: widget.outdatedSince,
+                      fadesIn: widget.fadesIn,
+                      isAtTop: _isAtTop,
+                      onScrollDown: _scrollDown,
                     ),
-                  ],
-                ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: _Ahead(
+                      weather: weather,
+                      hours: hours,
+                      today: today,
+                      days: days,
+                      selectedHour: widget.selectedHour,
+                      onHourSelected: (index) =>
+                          widget.onHourPicked(hours[index].time),
+                      onOpenDay: (index) => _openDay(days, index),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -377,6 +483,8 @@ class _Now extends StatelessWidget {
     required this.header,
     required this.temperature,
     required this.story,
+    required this.outdatedSince,
+    required this.fadesIn,
     required this.isAtTop,
     required this.onScrollDown,
   });
@@ -384,6 +492,8 @@ class _Now extends StatelessWidget {
   final Widget header;
   final double temperature;
   final String story;
+  final DateTime? outdatedSince;
+  final bool fadesIn;
   final ValueNotifier<bool> isAtTop;
   final VoidCallback onScrollDown;
 
@@ -401,22 +511,31 @@ class _Now extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 header,
-                SizedBox(height: MediaQuery.sizeOf(context).height * 0.08),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  // Lines up the digits, not the space around them.
-                  child: Transform.translate(
-                    offset: const Offset(-8, 0),
-                    child: Text(
-                      formatDegrees(temperature),
-                      // Already huge, so it doesn't need to grow further.
-                      textScaler: TextScaler.noScaling,
-                      style: texts.displayLarge,
-                    ),
+                if (outdatedSince case final time?) _OutdatedText(time),
+                SizedBox(height: _gapBelowHeader(context)),
+                Reveal(
+                  enabled: fadesIn,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        // Lines up the digits, not the space around them.
+                        child: Transform.translate(
+                          offset: const Offset(-8, 0),
+                          child: _ChangingText(
+                            formatDegrees(temperature),
+                            // Already huge, so it doesn't need to grow further.
+                            textScaler: TextScaler.noScaling,
+                            style: texts.displayLarge,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: _gapBelowTemperature),
+                      _ChangingText(story, style: texts.headlineLarge),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 32),
-                Text(story, style: texts.headlineLarge),
               ],
             ),
           ),
@@ -429,15 +548,71 @@ class _Now extends StatelessWidget {
               child: child,
             ),
             child: Center(
-              child: IconButton(
-                onPressed: onScrollDown,
-                tooltip: 'Show the forecast',
-                constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-                icon: const Chevron(AxisDirection.down),
+              child: Reveal(
+                enabled: fadesIn,
+                child: IconButton(
+                  onPressed: onScrollDown,
+                  tooltip: 'Show the forecast',
+                  constraints: const BoxConstraints(
+                    minWidth: 56,
+                    minHeight: 56,
+                  ),
+                  icon: const Chevron(AxisDirection.down),
+                ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Text that fades over when it changes.
+class _ChangingText extends StatelessWidget {
+  const _ChangingText(this.text, {required this.style, this.textScaler});
+
+  final String text;
+  final TextStyle? style;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 600),
+    switchInCurve: Curves.easeInOut,
+    switchOutCurve: Curves.easeInOut,
+    layoutBuilder: (current, previous) =>
+        Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+    child: Text(
+      text,
+      key: ValueKey(text),
+      style: style,
+      textScaler: textScaler,
+    ),
+  );
+}
+
+/// Tells that the weather is from an earlier [time] and can't be updated.
+class _OutdatedText extends StatelessWidget {
+  const _OutdatedText(this.time);
+
+  final DateTime time;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Unlike the forecast, this is about the user's own clock.
+    final local = time.toLocal();
+    final isToday = DateUtils.isSameDay(local, clock.now().toLocal());
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        'Updated ${isToday ? '' : 'yesterday '}at ${formatTime(local)}',
+        style: theme.textTheme.bodySmall!.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

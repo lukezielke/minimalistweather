@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/pages/home_page.dart';
+import 'package:minimal_weather/services/saved_reports.dart';
 
 import '../weather_fixture.dart';
 
@@ -41,8 +42,10 @@ void main() {
                 weather: weather,
                 loadedAt: now,
               ),
-              readPlaces: () async => [vienna, tokyo],
+              readSaved: () async =>
+                  (places: [vienna, tokyo], reports: <int?, SavedReport>{}),
               writePlaces: (_) async {},
+              writeReport: (_, _) async {},
             ),
           ),
         );

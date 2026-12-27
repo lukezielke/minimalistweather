@@ -28,6 +28,10 @@ dev_dependencies:
 # Regenerate with: flutter pub run flutter_native_splash:create
 flutter_native_splash:
   color: "#d6d5d1"
+  # Android 12 and newer show the app icon unless there is another image.
+  android_12:
+    color: "#d6d5d1"
+    image: tool/transparent.png
 
 flutter:
   uses-material-design: true

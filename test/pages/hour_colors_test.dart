@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/pages/day_page.dart';
 import 'package:minimal_weather/pages/home_page.dart';
+import 'package:minimal_weather/services/saved_reports.dart';
 import 'package:minimal_weather/theme/sky_palette.dart';
 import 'package:minimal_weather/widgets/hourly_chart.dart';
 import 'package:minimal_weather/widgets/sky_page.dart';
@@ -48,8 +50,10 @@ void main() {
             weather: weather,
             loadedAt: now,
           ),
-          readPlaces: () async => [],
+          readSaved: () async =>
+              (places: <Place>[], reports: <int?, SavedReport>{}),
           writePlaces: (_) async {},
+          writeReport: (_, _) async {},
         ),
       ),
     );

@@ -8,7 +8,12 @@ import '../theme/sky_palette.dart';
 
 /// A full-screen page in the colours of [palette], which fades to a new one.
 class SkyPage extends StatelessWidget {
-  const SkyPage({super.key, required this.palette, required this.child});
+  const SkyPage({
+    super.key,
+    required this.palette,
+    this.initialPalette,
+    required this.child,
+  });
 
   static const fadeDuration = Duration(milliseconds: 1200);
 
@@ -17,13 +22,19 @@ class SkyPage extends StatelessWidget {
   static const _textDuration = Duration(milliseconds: 350);
 
   final SkyPalette palette;
+
+  /// Where the page fades from when it first appears, if anywhere.
+  final SkyPalette? initialPalette;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final isStill = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder(
-      tween: SkyColorsTween(end: palette.colors),
+      tween: SkyColorsTween(
+        begin: isStill ? null : initialPalette?.colors,
+        end: palette.colors,
+      ),
       duration: isStill ? Duration.zero : fadeDuration,
       curve: Curves.easeInOut,
       builder: (_, colors, child) => TweenAnimationBuilder(

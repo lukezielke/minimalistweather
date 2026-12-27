@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minimal_weather/widgets/format.dart';
 import 'package:minimal_weather/widgets/hourly_chart.dart';
@@ -56,6 +57,33 @@ void main() {
     await tester.dragFrom(chart.center, Offset(chart.width, 0));
     await tester.pump();
     expect(find.text('23:00, 5% rain'), findsOneWidget);
+  });
+
+  testWidgets('each new hour can be felt once', (tester) async {
+    var ticks = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') ticks++;
+        return null;
+      },
+    );
+    final chart = await pump(tester);
+    final hour = chart.width / 23;
+    final gesture = await tester.startGesture(chart.topLeft + Offset(1, 40));
+    // Only accepted as a drag after a short way.
+    await gesture.moveBy(Offset(hour * 2, 0));
+    await tester.pump();
+    ticks = 0;
+
+    // Several touches can arrive in the same frame.
+    for (var i = 0; i < 30; i++) {
+      await gesture.moveBy(Offset(hour / 10, 0));
+      if (i % 4 == 0) await tester.pump();
+    }
+    await gesture.up();
+
+    expect(ticks, 3);
   });
 
   testWidgets('dragging down still scrolls', (tester) async {

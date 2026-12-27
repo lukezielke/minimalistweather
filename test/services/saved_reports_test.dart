@@ -51,7 +51,7 @@ void main() {
     final read = saved.reports[tokyo.id]!;
     expect(read.city, 'Tokyo');
     expect(read.loadedAt, loadedAt);
-    expect(read.weather.toJson(), json);
+    expect(read.weather.toJson(), {...json, 'is_southern': false});
   });
 
   test('deletes forecasts', () async {

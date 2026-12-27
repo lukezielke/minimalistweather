@@ -184,4 +184,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get temperature => 'Temperatur';
+
+  @override
+  String get newMoon => 'Neumond';
+
+  @override
+  String get waxingCrescent => 'Zunehmende Sichel';
+
+  @override
+  String get firstQuarter => 'Erstes Viertel';
+
+  @override
+  String get waxingGibbous => 'Zunehmender Mond';
+
+  @override
+  String get fullMoon => 'Vollmond';
+
+  @override
+  String get waningGibbous => 'Abnehmender Mond';
+
+  @override
+  String get lastQuarter => 'Letztes Viertel';
+
+  @override
+  String get waningCrescent => 'Abnehmende Sichel';
+
+  @override
+  String get sunNeverRises => 'Die Sonne geht nicht auf.';
+
+  @override
+  String get sunNeverSets => 'Die Sonne geht nicht unter.';
 }

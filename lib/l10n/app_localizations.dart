@@ -415,6 +415,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Temperature'**
   String get temperature;
+
+  /// No description provided for @newMoon.
+  ///
+  /// In en, this message translates to:
+  /// **'New moon'**
+  String get newMoon;
+
+  /// No description provided for @waxingCrescent.
+  ///
+  /// In en, this message translates to:
+  /// **'Waxing crescent'**
+  String get waxingCrescent;
+
+  /// No description provided for @firstQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'First quarter'**
+  String get firstQuarter;
+
+  /// No description provided for @waxingGibbous.
+  ///
+  /// In en, this message translates to:
+  /// **'Waxing moon'**
+  String get waxingGibbous;
+
+  /// No description provided for @fullMoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Full moon'**
+  String get fullMoon;
+
+  /// No description provided for @waningGibbous.
+  ///
+  /// In en, this message translates to:
+  /// **'Waning moon'**
+  String get waningGibbous;
+
+  /// No description provided for @lastQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Last quarter'**
+  String get lastQuarter;
+
+  /// No description provided for @waningCrescent.
+  ///
+  /// In en, this message translates to:
+  /// **'Waning crescent'**
+  String get waningCrescent;
+
+  /// No description provided for @sunNeverRises.
+  ///
+  /// In en, this message translates to:
+  /// **'The sun doesn\'t rise.'**
+  String get sunNeverRises;
+
+  /// No description provided for @sunNeverSets.
+  ///
+  /// In en, this message translates to:
+  /// **'The sun doesn\'t set.'**
+  String get sunNeverSets;
 }
 
 class _AppLocalizationsDelegate

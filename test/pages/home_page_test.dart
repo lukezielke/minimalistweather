@@ -479,6 +479,8 @@ void main() {
       expect(find.text('23°'), findsOneWidget);
       expect(find.text('−2°'), findsOneWidget);
       expect(find.text('Daylight'), findsOneWidget);
+      expect(find.text('7 h 40 min'), findsOneWidget);
+      expect(find.text('Sunrise'), findsOneWidget);
 
       await swipe(tester, -300);
       expect(find.text('Sunday'), findsOneWidget);

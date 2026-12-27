@@ -183,4 +183,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get temperature => 'Temperature';
+
+  @override
+  String get newMoon => 'New moon';
+
+  @override
+  String get waxingCrescent => 'Waxing crescent';
+
+  @override
+  String get firstQuarter => 'First quarter';
+
+  @override
+  String get waxingGibbous => 'Waxing moon';
+
+  @override
+  String get fullMoon => 'Full moon';
+
+  @override
+  String get waningGibbous => 'Waning moon';
+
+  @override
+  String get lastQuarter => 'Last quarter';
+
+  @override
+  String get waningCrescent => 'Waning crescent';
+
+  @override
+  String get sunNeverRises => 'The sun doesn\'t rise.';
+
+  @override
+  String get sunNeverSets => 'The sun doesn\'t set.';
 }

@@ -41,6 +41,14 @@ void main() {
     expect(uk.rain(12.6), '13 mm');
   });
 
+  test('durations', () {
+    const duration = Duration(hours: 7, minutes: 40);
+    expect(formats().duration(duration), '7 h 40 min');
+    expect(formats(language: 'de').duration(duration), '7 Std. 40 Min.');
+    expect(formats().duration(const Duration(hours: 24)), '24 h');
+    expect(formats().duration(Duration.zero), '0 h');
+  });
+
   test('times', () {
     String time(int hour, int minute, {required bool uses24Hours}) =>
         formats(uses24Hours: uses24Hours)

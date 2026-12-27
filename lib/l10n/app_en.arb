@@ -104,5 +104,15 @@
   "serviceDown": "The weather service is not available right now.",
   "offline": "The weather could not be loaded. Are you online?",
   "language": "Language",
-  "temperature": "Temperature"
+  "temperature": "Temperature",
+  "newMoon": "New moon",
+  "waxingCrescent": "Waxing crescent",
+  "firstQuarter": "First quarter",
+  "waxingGibbous": "Waxing moon",
+  "fullMoon": "Full moon",
+  "waningGibbous": "Waning moon",
+  "lastQuarter": "Last quarter",
+  "waningCrescent": "Waning crescent",
+  "sunNeverRises": "The sun doesn't rise.",
+  "sunNeverSets": "The sun doesn't set."
 }

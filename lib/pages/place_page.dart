@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
+import '../models/moon.dart';
+import '../models/sun_path.dart';
 import '../models/weather.dart';
 import '../models/weather_exception.dart';
 import '../models/weather_report.dart';
@@ -16,6 +18,7 @@ import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
 import '../widgets/hourly_chart.dart';
 import '../widgets/reveal.dart';
+import '../widgets/sky_arc.dart';
 import '../widgets/sky_page.dart';
 import 'day_page.dart';
 
@@ -691,6 +694,7 @@ class _Ahead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = hours.first;
+    final moment = clock.now();
     final texts = AppLocalizations.of(context);
     final formats = Formats.of(context);
     return Padding(
@@ -729,9 +733,13 @@ class _Ahead extends StatelessWidget {
             (texts.humidity, formats.percent(now.humidity)),
             (texts.precipitation, formats.rain(today.precipitationSum)),
             (texts.uvIndex, '${today.uvIndexMax?.round() ?? '–'}'),
-            (texts.sunrise, formats.time(today.sunrise)),
-            (texts.sunset, formats.time(today.sunset)),
           ]),
+          const SizedBox(height: 28),
+          SkyArc(
+            SunPath.at(weather, moment),
+            moon: Moon.at(moment),
+            isSouthern: weather.isSouthern,
+          ),
         ],
       ),
     );

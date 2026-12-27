@@ -13,9 +13,11 @@ class Weather {
     required this.daily,
     this.quarters = const [],
     this.air,
+    this.isSouthern = false,
   });
 
-  /// Versions before 1.1 stored forecasts without `minutely_15` and `air`.
+  /// Versions before 1.1 stored forecasts without `minutely_15`, `air` and
+  /// `is_southern`, which is ours: the exact latitude doesn't need to be stored.
   factory Weather.fromJson(Map<String, dynamic> json) => Weather(
     utcOffset: Duration(seconds: json['utc_offset_seconds'] as int),
     hourly: HourlyWeather.listFromJson(json['hourly'] as Map<String, dynamic>),
@@ -28,6 +30,8 @@ class Weather {
       final Map<String, dynamic> air => AirQuality.fromJson(air),
       _ => null,
     },
+    isSouthern:
+        json['is_southern'] as bool? ?? (json['latitude'] as num? ?? 0) < 0,
   );
 
   Weather withAir(AirQuality? air) => Weather(
@@ -36,6 +40,7 @@ class Weather {
     daily: daily,
     quarters: quarters,
     air: air,
+    isSouthern: isSouthern,
   );
 
   /// The same format as [Weather.fromJson] reads, to store the forecast.
@@ -48,6 +53,7 @@ class Weather {
       'precipitation': [for (final quarter in quarters) quarter.precipitation],
     },
     'air': ?air?.toJson(),
+    'is_southern': isSouthern,
   };
 
   final Duration utcOffset;
@@ -63,6 +69,9 @@ class Weather {
 
   /// Null if it couldn't be loaded.
   final AirQuality? air;
+
+  /// Whether the location is south of the equator.
+  final bool isSouthern;
 
   /// What a clock at the forecast's location shows at [moment].
   DateTime localTime(DateTime moment) => moment.toUtc().add(utcOffset);

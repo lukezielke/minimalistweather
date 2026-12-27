@@ -52,5 +52,15 @@
   "serviceDown": "Der Wetterdienst ist gerade nicht verfügbar.",
   "offline": "Das Wetter konnte nicht geladen werden. Bist du online?",
   "language": "Sprache",
-  "temperature": "Temperatur"
+  "temperature": "Temperatur",
+  "newMoon": "Neumond",
+  "waxingCrescent": "Zunehmende Sichel",
+  "firstQuarter": "Erstes Viertel",
+  "waxingGibbous": "Zunehmender Mond",
+  "fullMoon": "Vollmond",
+  "waningGibbous": "Abnehmender Mond",
+  "lastQuarter": "Letztes Viertel",
+  "waningCrescent": "Abnehmende Sichel",
+  "sunNeverRises": "Die Sonne geht nicht auf.",
+  "sunNeverSets": "Die Sonne geht nicht unter."
 }

@@ -48,6 +48,18 @@ class Formats {
     return languageCode == 'de' ? text.replaceFirst('.', ',') : text;
   }
 
+  /// Like 7 h 40 min.
+  String duration(Duration duration) {
+    final (hour, minute) = languageCode == 'de'
+        ? ('Std.', 'Min.')
+        : ('h', 'min');
+    final minutes = duration.inMinutes % 60;
+    return [
+      '${duration.inHours} $hour',
+      if (minutes > 0) '$minutes $minute',
+    ].join(' ');
+  }
+
   String percent(int value) => languageCode == 'de' ? '$value %' : '$value%';
 
   /// Like 07:05, or 7:05 AM. Full hours are short: 7 AM.

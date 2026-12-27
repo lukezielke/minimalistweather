@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/sun_path.dart';
 import '../models/weather.dart';
 import '../models/weather_story.dart';
 import '../l10n/app_localizations.dart';
@@ -10,6 +11,7 @@ import '../theme/sky_palette.dart';
 import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
 import '../widgets/hourly_chart.dart';
+import '../widgets/sky_arc.dart';
 import '../widgets/sky_page.dart';
 
 /// The upcoming [days] in detail, side by side.
@@ -120,11 +122,10 @@ class _DayState extends State<_Day> {
                 (texts.precipitation, formats.rain(day.precipitationSum)),
                 (texts.humidity, formats.percent(day.humidityMean)),
                 (texts.uvIndex, '${day.uvIndexMax?.round() ?? '–'}'),
-                (
-                  texts.daylight,
-                  '${formats.time(day.sunrise)} – ${formats.time(day.sunset)}',
-                ),
+                (texts.daylight, formats.duration(day.daylight)),
               ]),
+              const SizedBox(height: 28),
+              SkyArc(SunPath.ofDay(day)),
             ],
           ),
         ),

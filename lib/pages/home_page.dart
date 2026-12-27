@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
 import '../models/place.dart';
@@ -8,6 +11,8 @@ import '../services/weather_report_loader.dart';
 import '../state/app_settings.dart';
 import '../state/place_weather.dart';
 import '../state/places.dart';
+import '../theme/sky_palette.dart';
+import '../widgets/sky_page.dart';
 import 'cities_page.dart';
 import 'place_page.dart';
 
@@ -42,6 +47,13 @@ class _HomePageState extends State<HomePage> {
   late final Places _places;
   int _index = 0;
   bool _isFirstFrame = true;
+
+  /// The hours that are picked on the timelines. They decide the colour of the
+  /// page.
+  final _pickedTimes = <PlaceWeather, DateTime>{};
+
+  /// Keeps "in about 20 minutes" and the current hour right.
+  late final Timer _minuteTimer;
   Language? _language;
 
   @override
@@ -63,6 +75,10 @@ class _HomePageState extends State<HomePage> {
     }
     _places.items.first.loadIfStale();
     WidgetsBinding.instance.addPostFrameCallback((_) => _isFirstFrame = false);
+    _minuteTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => setState(() {}),
+    );
   }
 
   @override
@@ -84,6 +100,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _minuteTimer.cancel();
     _lifecycleListener.dispose();
     _pageController.dispose();
     _places.dispose();
@@ -93,6 +110,38 @@ class _HomePageState extends State<HomePage> {
   void _onPageChanged(int index) {
     setState(() => _index = index);
     _places.items[index].loadIfStale();
+  }
+
+  SkyPalette _paletteOf(PlaceWeather item) {
+    final report = item.report;
+    if (report == null) {
+      _pickedTimes.remove(item);
+      return SkyPalette.neutral;
+    }
+    final hours = report.weather.next24Hours(clock.now());
+    final picked = _pickedTimes[item];
+    // Not found if nothing was picked, or if that hour has passed.
+    final hour = hours.where((hour) => hour.time == picked).firstOrNull;
+    return hour == null ? SkyPalette.ofNext(hours) : SkyPalette.ofHour(hour);
+  }
+
+  void _pick(PlaceWeather item, DateTime? time) {
+    if (time == _pickedTimes[item]) return;
+    setState(() {
+      if (time == null) {
+        _pickedTimes.remove(item);
+      } else {
+        _pickedTimes[item] = time;
+      }
+    });
+  }
+
+  /// Forgets what was picked on the pages that are no longer visible.
+  void _onSettled(int index) {
+    final shown = _places.items.elementAtOrNull(index);
+    if (_pickedTimes.keys.any((item) => item != shown)) {
+      setState(() => _pickedTimes.removeWhere((item, _) => item != shown));
+    }
   }
 
   Future<void> _openCities() async {
@@ -117,17 +166,25 @@ class _HomePageState extends State<HomePage> {
       listenable: _places,
       builder: (context, _) {
         final items = _places.items;
-        return PageView.builder(
-          controller: _pageController,
-          onPageChanged: _onPageChanged,
-          itemCount: items.length,
-          itemBuilder: (context, index) => PlacePage(
-            key: ObjectKey(items[index]),
-            weather: items[index],
-            index: index,
-            count: items.length,
-            isLaunching: _isFirstFrame,
-            onOpenCities: _openCities,
+        return ListenableBuilder(
+          listenable: Listenable.merge(items),
+          builder: (context, _) => SkyPageView(
+            controller: _pageController,
+            pages: [for (final item in items) (item, _paletteOf(item))],
+            // The colour of the start screen.
+            initialPalette: SkyPalette.neutral,
+            onPageChanged: _onPageChanged,
+            onSettled: _onSettled,
+            itemBuilder: (context, index) => PlacePage(
+              key: ObjectKey(items[index]),
+              weather: items[index],
+              index: index,
+              count: items.length,
+              isLaunching: _isFirstFrame,
+              pickedTime: _pickedTimes[items[index]],
+              onTimePicked: (time) => _pick(items[index], time),
+              onOpenCities: _openCities,
+            ),
           ),
         );
       },

@@ -306,7 +306,7 @@ void main() {
         .widget<ColoredBox>(
           find
               .descendant(
-                of: find.byType(SkyPage).last,
+                of: find.byType(SkySurface).last,
                 matching: find.byType(ColoredBox),
               )
               .first,

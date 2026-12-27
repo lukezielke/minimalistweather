@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/weather.dart';
 import '../models/weather_condition.dart';
+import '../models/weather_story.dart';
 
 /// The colours of a page, chosen by the weather and the time of day.
 enum SkyPalette {
@@ -33,6 +34,10 @@ enum SkyPalette {
 
   factory SkyPalette.ofHour(HourlyWeather hour) =>
       SkyPalette.of(hour.condition.kind, isDay: hour.isDay);
+
+  /// For a page about the next [hours].
+  factory SkyPalette.ofNext(List<HourlyWeather> hours) =>
+      SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay);
 
   /// For pages without weather, such as while loading. The splash screen in
   /// pubspec.yaml has the same background.
@@ -111,7 +116,7 @@ class SkyColors {
   /// softens that.
   static SkyColors lerp(SkyColors a, SkyColors b, double t) {
     if (t <= 0) return a;
-    if (t >= 1) return b;
+    if (t >= 1 || identical(a, b)) return b;
     final background = Color.lerp(a.background, b.background, t)!;
     final SkyPalette palette;
     final Color text;

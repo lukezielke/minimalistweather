@@ -125,9 +125,7 @@ class _CitiesPageState extends State<CitiesPage> {
 
   SkyPalette get _palette {
     final hours = widget.shown.report?.weather.next24Hours(clock.now());
-    return hours == null
-        ? SkyPalette.neutral
-        : SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay);
+    return hours == null ? SkyPalette.neutral : SkyPalette.ofNext(hours);
   }
 
   @override

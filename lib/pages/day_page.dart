@@ -36,114 +36,120 @@ class DayPage extends StatefulWidget {
 class _DayPageState extends State<DayPage> {
   late final _controller = PageController(initialPage: widget.initialIndex);
 
+  /// The hours that are picked on the timelines, by the index of the day. They
+  /// decide the colour of the page.
+  final _picked = <int, int>{};
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
+  SkyPalette _paletteOf(int index) {
+    final hours = widget.weather.hoursOf(widget.days[index]);
+    final picked = _picked[index];
+    return picked == null
+        ? SkyPalette.of(kindOfDay(hours))
+        : SkyPalette.ofHour(hours[picked]);
+  }
+
+  /// Forgets what was picked on the pages that are no longer visible.
+  void _onSettled(int index) {
+    if (_picked.keys.any((key) => key != index)) {
+      setState(() => _picked.removeWhere((key, _) => key != index));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return PageView.builder(
+    return SkyPageView(
       controller: _controller,
-      itemCount: widget.days.length,
+      pages: [for (var i = 0; i < widget.days.length; i++) (i, _paletteOf(i))],
+      onSettled: _onSettled,
       itemBuilder: (context, index) => _Day(
         day: widget.days[index],
         hours: widget.weather.hoursOf(widget.days[index]),
         city: widget.city,
+        picked: _picked[index],
+        onPicked: (hour) => setState(() => _picked[index] = hour),
       ),
     );
   }
 }
 
-class _Day extends StatefulWidget {
-  const _Day({required this.day, required this.hours, required this.city});
+class _Day extends StatelessWidget {
+  const _Day({
+    required this.day,
+    required this.hours,
+    required this.city,
+    required this.picked,
+    required this.onPicked,
+  });
 
   final DailyWeather day;
   final List<HourlyWeather> hours;
   final String city;
 
-  @override
-  State<_Day> createState() => _DayState();
-}
-
-class _DayState extends State<_Day> {
-  /// Null until an hour is picked, which then decides the colour of the page.
-  int? _picked;
+  /// The index of the picked hour, if any.
+  final int? picked;
+  final ValueChanged<int> onPicked;
 
   @override
   Widget build(BuildContext context) {
-    final _Day(:day, :hours, :city) = widget;
-    final picked = _picked;
     final texts = AppLocalizations.of(context);
     final formats = Formats.of(context);
-    return SkyPage(
-      palette: picked == null
-          ? SkyPalette.of(kindOfDay(hours))
-          : SkyPalette.ofHour(hours[picked]),
-      child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            28,
-            24,
-            28,
-            40 + MediaQuery.paddingOf(context).bottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BackButton(city),
-              const SizedBox(height: 14),
-              Semantics(
-                header: true,
-                child: _Text(
-                  formats.weekday(day.date),
-                  style: (texts) => texts.headlineSmall,
-                ),
+    final styles = Theme.of(context).textTheme;
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          28,
+          24,
+          28,
+          40 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _BackButton(city),
+            const SizedBox(height: 14),
+            Semantics(
+              header: true,
+              child: Text(
+                formats.weekday(day.date),
+                style: styles.headlineSmall,
               ),
-              const SizedBox(height: 20),
-              _HighAndLow(day),
-              const SizedBox(height: 22),
-              _Text(
-                formats.writer.tell(storyOfDay(day, hours)),
-                style: (texts) => texts.headlineMedium,
-              ),
-              const SizedBox(height: 28),
-              HourlyChart(
-                hours: hours,
-                selected: picked ?? math.min(12, hours.length - 1),
-                onSelected: (index) => setState(() => _picked = index),
-              ),
-              const SizedBox(height: 28),
-              FactGrid([
-                (texts.feelsLike, formats.degrees(day.feelsLikeMax)),
-                (texts.wind, formats.speed(day.windSpeedMax)),
-                (texts.precipitation, formats.rain(day.precipitationSum)),
-                (texts.humidity, formats.percent(day.humidityMean)),
-                (texts.uvIndex, '${day.uvIndexMax?.round() ?? '–'}'),
-                (texts.daylight, formats.duration(day.daylight)),
-              ]),
-              const SizedBox(height: 28),
-              SkyArc(SunPath.ofDay(day)),
-            ],
-          ),
+            ),
+            const SizedBox(height: 20),
+            _HighAndLow(day),
+            const SizedBox(height: 22),
+            Text(
+              formats.writer.tell(storyOfDay(day, hours)),
+              style: styles.headlineMedium,
+            ),
+            const SizedBox(height: 28),
+            HourlyChart(
+              hours: hours,
+              selected: picked ?? math.min(12, hours.length - 1),
+              onSelected: onPicked,
+            ),
+            const SizedBox(height: 28),
+            FactGrid([
+              (texts.feelsLike, formats.degrees(day.feelsLikeMax)),
+              (texts.wind, formats.speed(day.windSpeedMax)),
+              (texts.precipitation, formats.rain(day.precipitationSum)),
+              (texts.humidity, formats.percent(day.humidityMean)),
+              (texts.uvIndex, '${day.uvIndexMax?.round() ?? '–'}'),
+              (texts.daylight, formats.duration(day.daylight)),
+            ]),
+            const SizedBox(height: 28),
+            SkyArc(SunPath.ofDay(day)),
+          ],
         ),
       ),
     );
   }
-}
-
-/// Text in the colours of the page around it.
-class _Text extends StatelessWidget {
-  const _Text(this.text, {required this.style});
-
-  final String text;
-  final TextStyle? Function(TextTheme texts) style;
-
-  @override
-  Widget build(BuildContext context) =>
-      Text(text, style: style(Theme.of(context).textTheme));
 }
 
 class _BackButton extends StatelessWidget {

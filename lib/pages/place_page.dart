@@ -13,13 +13,11 @@ import '../models/weather_story.dart';
 import '../state/place_weather.dart';
 import '../l10n/app_localizations.dart';
 import '../text/formats.dart';
-import '../theme/sky_palette.dart';
 import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
 import '../widgets/hourly_chart.dart';
 import '../widgets/reveal.dart';
 import '../widgets/sky_arc.dart';
-import '../widgets/sky_page.dart';
 import 'day_page.dart';
 
 /// The weather at one place: now, and further down the days ahead.
@@ -30,6 +28,8 @@ class PlacePage extends StatefulWidget {
     required this.index,
     required this.count,
     this.isLaunching = false,
+    required this.pickedTime,
+    required this.onTimePicked,
     required this.onOpenCities,
   });
 
@@ -39,9 +39,12 @@ class PlacePage extends StatefulWidget {
   final int index;
   final int count;
 
-  /// Whether this is the first thing the app shows. It then fades from the
-  /// colour of the start screen.
+  /// Whether this is the first thing the app shows.
   final bool isLaunching;
+
+  /// The hour that is picked on the timeline, or null for now.
+  final DateTime? pickedTime;
+  final ValueChanged<DateTime?> onTimePicked;
   final VoidCallback onOpenCities;
 
   @override
@@ -52,38 +55,8 @@ class _PlacePageState extends State<PlacePage> {
   /// Whether the weather appears on an empty page, so that it should fade in.
   late bool _startsEmpty = widget.isLaunching;
 
-  /// Null until an hour is picked, which then decides the colour of the page.
-  DateTime? _pickedTime;
-
-  /// Keeps "in about 20 minutes" and the current hour right.
-  late final _minuteTimer = Timer.periodic(
-    const Duration(minutes: 1),
-    (_) => setState(() {}),
-  );
-
   @override
-  void initState() {
-    super.initState();
-    _minuteTimer;
-  }
-
-  @override
-  void dispose() {
-    _minuteTimer.cancel();
-    super.dispose();
-  }
-
-  void _pick(DateTime? time) {
-    if (time != _pickedTime) setState(() => _pickedTime = time);
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.weather,
-    builder: (context, _) => _buildPage(),
-  );
-
-  Widget _buildPage() {
+  Widget build(BuildContext context) {
     final PlacePage(:weather, :index, :count, :onOpenCities) = widget;
     final city = weather.city ?? AppLocalizations.of(context).myLocation;
     final header = _Header(
@@ -92,16 +65,11 @@ class _PlacePageState extends State<PlacePage> {
       count: count,
       onOpenCities: onOpenCities,
     );
-    var palette = SkyPalette.neutral;
-    final Widget child;
     if (weather.report case final report?) {
       final hours = report.weather.next24Hours(clock.now());
       // Not found if nothing was picked, or if that hour has passed.
-      final picked = hours.indexWhere((hour) => hour.time == _pickedTime);
-      palette = picked < 0
-          ? SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay)
-          : SkyPalette.ofHour(hours[picked]);
-      child = _Report(
+      final picked = hours.indexWhere((hour) => hour.time == widget.pickedTime);
+      return _Report(
         report: report,
         hours: hours,
         city: city,
@@ -109,42 +77,35 @@ class _PlacePageState extends State<PlacePage> {
         outdatedSince: weather.outdatedSince,
         fadesIn: _startsEmpty,
         selectedHour: math.max(0, picked),
-        onHourPicked: _pick,
+        onHourPicked: widget.onTimePicked,
         onRefresh: weather.load,
       );
-    } else {
-      _startsEmpty = true;
-      _pickedTime = null;
-      child = SafeArea(
-        child: Padding(
-          padding: _pagePadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              header,
-              Expanded(
-                child: switch (weather.error) {
-                  final error? => Align(
-                    alignment: Alignment.centerLeft,
-                    child: _ErrorMessage(
-                      error,
-                      onRetry: weather.load,
-                      onOpenSettings: weather.openSettings,
-                      onOpenCities: onOpenCities,
-                    ),
-                  ),
-                  null => const _Loading(),
-                },
-              ),
-            ],
-          ),
-        ),
-      );
     }
-    return SkyPage(
-      palette: palette,
-      initialPalette: widget.isLaunching ? SkyPalette.neutral : null,
-      child: child,
+    _startsEmpty = true;
+    return SafeArea(
+      child: Padding(
+        padding: _pagePadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            header,
+            Expanded(
+              child: switch (weather.error) {
+                final error? => Align(
+                  alignment: Alignment.centerLeft,
+                  child: _ErrorMessage(
+                    error,
+                    onRetry: weather.load,
+                    onOpenSettings: weather.openSettings,
+                    onOpenCities: onOpenCities,
+                  ),
+                ),
+                null => const _Loading(),
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -487,6 +448,7 @@ class _ReportState extends State<_Report> {
                       hours: hours,
                       today: today,
                       days: days,
+                      now: now,
                       selectedHour: widget.selectedHour,
                       onHourSelected: (index) =>
                           widget.onHourPicked(hours[index].time),
@@ -678,6 +640,7 @@ class _Ahead extends StatelessWidget {
     required this.hours,
     required this.today,
     required this.days,
+    required this.now,
     required this.selectedHour,
     required this.onHourSelected,
     required this.onOpenDay,
@@ -687,14 +650,14 @@ class _Ahead extends StatelessWidget {
   final List<HourlyWeather> hours;
   final DailyWeather today;
   final List<DailyWeather> days;
+  final DateTime now;
   final int selectedHour;
   final ValueChanged<int> onHourSelected;
   final ValueChanged<int> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
-    final now = hours.first;
-    final moment = clock.now();
+    final current = hours.first;
     final texts = AppLocalizations.of(context);
     final formats = Formats.of(context);
     return Padding(
@@ -728,16 +691,16 @@ class _Ahead extends StatelessWidget {
               '${formats.degrees(today.temperatureMax)} / '
                   '${formats.degrees(today.temperatureMin)}',
             ),
-            (texts.feelsLike, formats.degrees(now.feelsLike)),
-            (texts.wind, formats.speed(now.windSpeed)),
-            (texts.humidity, formats.percent(now.humidity)),
+            (texts.feelsLike, formats.degrees(current.feelsLike)),
+            (texts.wind, formats.speed(current.windSpeed)),
+            (texts.humidity, formats.percent(current.humidity)),
             (texts.precipitation, formats.rain(today.precipitationSum)),
             (texts.uvIndex, '${today.uvIndexMax?.round() ?? '–'}'),
           ]),
           const SizedBox(height: 28),
           SkyArc(
-            SunPath.at(weather, moment),
-            moon: Moon.at(moment),
+            SunPath.at(weather, now),
+            moon: Moon.at(now),
             isSouthern: weather.isSouthern,
           ),
         ],

@@ -1,17 +1,21 @@
 import 'dart:developer';
+import 'dart:ui';
 
 import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
 
-/// Returns the name of the city at [position], or of the surrounding region
+/// Returns the name of the city at this position, or of the surrounding region
 /// for places that don't belong to a city.
 ///
 /// Returns an empty string if the lookup fails: the weather is still useful
 /// without a name.
-Future<String> fetchCityName(Position position) async {
+Future<String> fetchCityName(
+  double latitude,
+  double longitude, {
+  Locale? locale,
+}) async {
   try {
     final placemarks = await Geocoding()
-        .placemarkFromCoordinates(position.latitude, position.longitude)
+        .placemarkFromCoordinates(latitude, longitude, locale: locale)
         .timeout(const Duration(seconds: 10));
     final place = placemarks.firstOrNull;
     final names = [

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minimal_weather/l10n/app_localizations.dart';
 import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/pages/cities_page.dart';
@@ -40,6 +41,8 @@ void main() {
     addTearDown(places.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async => picked = await Navigator.of(context).push(

@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/weather.dart';
-import '../models/weather_story.dart';
-import 'format.dart';
+import '../l10n/app_localizations.dart';
+import '../text/formats.dart';
 
 /// The temperature as a curve and the chance of rain as bars.
 ///
@@ -36,6 +36,10 @@ class _HourlyChartState extends State<HourlyChart> {
   static const _height = 168.0;
   static const _hoursPerLabel = 6;
 
+  // Set by [build] and only used by it.
+  late AppLocalizations _texts;
+  late Formats _formats;
+
   int get _last => widget.hours.length - 1;
   int _clamp(int index) => index.clamp(0, _last);
 
@@ -60,26 +64,31 @@ class _HourlyChartState extends State<HourlyChart> {
   }
 
   String _timeOf(int index) => widget.startsNow && index == 0
-      ? 'Now'
-      : formatTime(widget.hours[index].time);
+      ? _texts.now
+      : _formats.time(widget.hours[index].time);
+
+  String _nameOf(HourlyWeather hour) =>
+      _formats.writer.condition(hour.condition, isDay: hour.isDay);
 
   String _rainOf(HourlyWeather hour) {
     final chance = hour.precipitationProbability;
-    return chance == null ? '' : '$chance% rain';
+    return chance == null ? '' : _texts.chanceOfRain(chance);
   }
 
   String _describe(int index) {
     final hour = widget.hours[index];
     return [
       _timeOf(index),
-      formatDegrees(hour.temperature),
-      hour.condition.description,
+      _formats.degrees(hour.temperature),
+      _nameOf(hour),
       _rainOf(hour),
     ].where((part) => part.isNotEmpty).join(', ');
   }
 
   @override
   Widget build(BuildContext context) {
+    _texts = AppLocalizations.of(context);
+    _formats = Formats.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final secondary = theme.textTheme.bodyLarge!.copyWith(
@@ -90,7 +99,7 @@ class _HourlyChartState extends State<HourlyChart> {
       container: true,
       excludeSemantics: true,
       slider: true,
-      label: 'Hour',
+      label: _texts.hour,
       value: _describe(widget.selected),
       increasedValue: _describe(_clamp(widget.selected + 1)),
       decreasedValue: _describe(_clamp(widget.selected - 1)),
@@ -108,10 +117,10 @@ class _HourlyChartState extends State<HourlyChart> {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: formatDegrees(hour.temperature),
+                      text: _formats.degrees(hour.temperature),
                       style: theme.textTheme.headlineSmall,
                     ),
-                    TextSpan(text: '  ${hour.condition.description}'),
+                    TextSpan(text: '  ${_nameOf(hour)}'),
                   ],
                 ),
                 style: theme.textTheme.bodyLarge,
@@ -163,7 +172,7 @@ class _HourlyChartState extends State<HourlyChart> {
                                     math.min(_hoursPerLabel, _last - i) /
                                     _last,
                           child: Text(
-                            formatTime(widget.hours[i].time),
+                            _formats.time(widget.hours[i].time),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.fade,

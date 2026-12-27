@@ -1,0 +1,108 @@
+{
+  "@@locale": "en",
+  "myLocation": "My location",
+  "looking": "Looking at the sky…",
+  "showCities": "Shows all cities",
+  "tryAgain": "Try again",
+  "openSettings": "Open settings",
+  "chooseCity": "Choose a city",
+  "pullToRefresh": "Pull to refresh",
+  "releaseToRefresh": "Release to refresh",
+  "updating": "Updating…",
+  "updatedNow": "Updated just now",
+  "updateFailed": "Could not update",
+  "updatedAt": "Updated at {time}",
+  "@updatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "updatedYesterdayAt": "Updated yesterday at {time}",
+  "@updatedYesterdayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "showForecast": "Show the forecast",
+  "next24Hours": "Next 24 hours",
+  "nextDays": "Next days",
+  "today": "Today",
+  "highLow": "High / low",
+  "feelsLike": "Feels like",
+  "wind": "Wind",
+  "humidity": "Humidity",
+  "precipitation": "Precipitation",
+  "uvIndex": "UV index",
+  "sunrise": "Sunrise",
+  "sunset": "Sunset",
+  "daylight": "Daylight",
+  "backTo": "Back to {city}",
+  "@backTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "highAndLow": "High {high}, low {low}",
+  "@highAndLow": {
+    "placeholders": {
+      "high": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      }
+    }
+  },
+  "now": "Now",
+  "hour": "Hour",
+  "chanceOfRain": "{percent}% rain",
+  "@chanceOfRain": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "loading": "Loading",
+  "cities": "Cities",
+  "done": "Done",
+  "searchCity": "Search for a city",
+  "searchFailed": "The search failed. Are you online?",
+  "noCityFound": "No city found.",
+  "removed": "{city} removed",
+  "@removed": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
+  "remove": "Remove {city}",
+  "@remove": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "notAvailable": "Not available",
+  "settings": "Settings",
+  "weatherCredit": "Weather data by Open-Meteo.com",
+  "otherCredits": "Air quality and pollen from Copernicus (CAMS). City search with GeoNames.",
+  "licences": "Licences",
+  "locationOff": "Location services are disabled.",
+  "locationDenied": "The app may not use your location.",
+  "locationBlocked": "The app may not use your location. You can allow it in the system settings.",
+  "noPosition": "Your location could not be determined.",
+  "serviceDown": "The weather service is not available right now.",
+  "offline": "The weather could not be loaded. Are you online?",
+  "language": "Language",
+  "temperature": "Temperature"
+}

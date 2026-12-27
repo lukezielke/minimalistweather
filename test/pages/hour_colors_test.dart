@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minimal_weather/l10n/app_localizations.dart';
 import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/pages/day_page.dart';
@@ -44,6 +45,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: HomePage(
           loadReport: (_) async => WeatherReport(
             city: Future.value('Berlin'),

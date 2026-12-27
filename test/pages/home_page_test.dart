@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minimal_weather/l10n/app_localizations.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_exception.dart';
 import 'package:minimal_weather/models/weather_report.dart';
 import 'package:minimal_weather/pages/home_page.dart';
 import 'package:minimal_weather/services/saved_reports.dart';
+import 'package:minimal_weather/state/app_settings.dart';
 import 'package:minimal_weather/theme/sky_palette.dart';
 import 'package:minimal_weather/widgets/sky_page.dart';
 
@@ -45,17 +47,25 @@ void main() {
     }
   }
 
-  Widget app({SavedState? saved, Key? key}) => MaterialApp(
+  Widget app({SavedState? saved, Key? key}) => SettingsScope(
     key: key,
-    home: HomePage(
-      saved: saved,
-      readSaved: () async => (places: [...stored], reports: {...storedReports}),
-      loadReport: (place) {
-        loads.add((place: place, result: Completer()));
-        return loads.last.result.future;
-      },
-      writePlaces: (places) async => stored = places,
-      writeReport: writeReport,
+    child: Builder(
+      builder: (context) => MaterialApp(
+        locale: SettingsScope.of(context).language.locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HomePage(
+          saved: saved,
+          readSaved: () async =>
+              (places: [...stored], reports: {...storedReports}),
+          loadReport: (place) {
+            loads.add((place: place, result: Completer()));
+            return loads.last.result.future;
+          },
+          writePlaces: (places) async => stored = places,
+          writeReport: writeReport,
+        ),
+      ),
     ),
   );
 
@@ -139,8 +149,11 @@ void main() {
     });
 
     testHomePage('explains a failure and can try again', (tester) async {
-      await fail(tester, const WeatherException('Location is off.'));
-      expect(find.text('Location is off.'), findsOneWidget);
+      await fail(tester, const WeatherException(Failure.noPosition));
+      expect(
+        find.text('Your location could not be determined.'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Try again'));
       await tester.pump();
@@ -183,7 +196,7 @@ void main() {
     testHomePage('does not ask again on resume after a failure', (
       tester,
     ) async {
-      await fail(tester, const WeatherException('Permission denied.'));
+      await fail(tester, const WeatherException(Failure.locationDenied));
 
       await resumeApp(tester);
 
@@ -232,10 +245,7 @@ void main() {
       tester,
     ) async {
       final geolocator = GeolocatorPlatform.instance = _FakeGeolocator();
-      await fail(
-        tester,
-        const WeatherException('Off.', settings: SettingsPage.location),
-      );
+      await fail(tester, const WeatherException(Failure.locationOff));
       expect(find.text('Try again'), findsNothing);
 
       await tester.tap(find.text('Open settings'));
@@ -243,10 +253,7 @@ void main() {
       await resumeApp(tester);
       expect(loads, hasLength(2));
 
-      await fail(
-        tester,
-        const WeatherException('Denied.', settings: SettingsPage.app),
-      );
+      await fail(tester, const WeatherException(Failure.locationBlocked));
       // Only once per visit to the settings.
       await resumeApp(tester);
       expect(loads, hasLength(2));
@@ -390,6 +397,57 @@ void main() {
     });
   });
 
+  testHomePage('follows the settings, not the phone', (tester) async {
+    tester.platformDispatcher.localesTestValue = [const Locale('de', 'DE')];
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pump();
+    await succeed(tester, 'Berlin');
+    expect(find.text('Thursday'), findsOneWidget);
+
+    await tester.tap(find.text('Berlin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deutsch'));
+    await tester.pumpAndSettle();
+    // The city is loaded again, for its German name.
+    expect(loads, hasLength(2));
+    await succeed(tester, 'Berlin');
+    for (final option in ['°F', 'mph', 'in']) {
+      await tester.tap(find.text(option));
+    }
+    await tester.pumpAndSettle();
+    expect(appSettings.value.toJson(), {
+      'language': 'de',
+      'fahrenheit': true,
+      'miles': true,
+      'inches': true,
+    });
+
+    await tester.tap(find.bySemanticsLabel('Zurück'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Noch bewölkt. Regen von 16 bis 22 Uhr. Nimm einen Schirm mit.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Donnerstag'), findsOneWidget);
+    expect(find.text('50°'), findsOneWidget);
+    expect(find.text('7 mph'), findsOneWidget);
+    expect(find.text('0,05 in'), findsOneWidget);
+  });
+
+  testHomePage('keeps the minutes right while it is open', (tester) async {
+    await succeed(tester, 'Berlin');
+    now = now.add(const Duration(hours: 5));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Rain until ten'), findsOneWidget);
+  });
+
   group('forecast', () {
     testHomePage('is hidden below the first screen', (tester) async {
       await succeed(tester, 'Berlin');
@@ -448,6 +506,8 @@ void main() {
       loads.clear();
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: HomePage(
             loadReport: (place) {
               loads.add((place: place, result: Completer()));
@@ -461,7 +521,7 @@ void main() {
       );
       await tester.pump();
       // A failing location doesn't affect the cities.
-      await fail(tester, const WeatherException('Location is off.'));
+      await fail(tester, const WeatherException(Failure.noPosition));
 
       await swipe(tester, -300);
       expect(loads.last.place, vienna);
@@ -469,7 +529,10 @@ void main() {
       expect(find.text('Vienna'), findsOneWidget);
 
       await swipe(tester, 300);
-      expect(find.text('Location is off.'), findsOneWidget);
+      expect(
+        find.text('Your location could not be determined.'),
+        findsOneWidget,
+      );
     });
 
     testHomePage('can be picked and removed', (tester) async {
@@ -478,6 +541,8 @@ void main() {
       loads.clear();
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: HomePage(
             loadReport: (place) async {
               loads.add((place: place, result: Completer()));

@@ -1,6 +1,186 @@
+import 'air_quality.dart';
 import 'weather.dart';
 import 'weather_condition.dart';
 import 'wet_spell.dart';
+
+// This file decides what is worth saying about the weather. How it is said is
+// up to the writers in lib/text, as every language builds its own sentences.
+
+/// The weather in one or two short sentences, and at most one [extra].
+typedef Story = ({Outlook outlook, Extra? extra});
+
+/// Rain, snow or thunderstorms. [isLittle] if it is less than a millimetre.
+typedef Wet = ({WeatherKind kind, bool isLittle});
+
+/// What the sky looks like without rain.
+typedef Sky = ({WeatherKind kind, bool isDay});
+
+/// A full hour, with a [hint] if the bare hour could be misunderstood.
+typedef SpokenTime = ({DateTime time, TimeHint? hint});
+
+enum TimeHint {
+  morning,
+  afternoon,
+  evening,
+
+  /// The coming evening, or the hours after midnight.
+  tonight,
+  tomorrowMorning,
+  tomorrowNoon,
+  tomorrowAfternoon,
+  tomorrowEvening,
+}
+
+sealed class Outlook {
+  const Outlook();
+}
+
+/// It stays dry until the next morning.
+class DryNight extends Outlook {
+  const DryNight(this.sky);
+  final WeatherKind sky;
+}
+
+/// It stays dry, but the sky changes.
+class DryWithChange extends Outlook {
+  const DryWithChange(this.now, this.later);
+  final Sky now;
+  final Sky later;
+}
+
+/// It stays dry for [isWholeDay] or for the rest of it.
+class DryDay extends Outlook {
+  const DryDay(this.sky, {required this.isWholeDay});
+  final Sky sky;
+  final bool isWholeDay;
+}
+
+/// It is wet for most of a day, or of the [next24Hours].
+class MostlyWet extends Outlook {
+  const MostlyWet(this.wet, {required this.next24Hours});
+  final Wet wet;
+  final bool next24Hours;
+}
+
+/// It is wet from the start [until] some time, then the sky is [then] or it
+/// only stays [dryUntil] the next rain.
+class WetUntil extends Outlook {
+  const WetUntil(this.wet, this.until, {required this.then, this.dryUntil});
+  final Wet wet;
+  final SpokenTime until;
+  final Sky then;
+  final SpokenTime? dryUntil;
+}
+
+/// It is dry now, and wet later.
+class WetLater extends Outlook {
+  const WetLater(
+    this.now,
+    this.wet, {
+    required this.from,
+    required this.until,
+    required this.again,
+  });
+  final Sky now;
+  final Wet wet;
+  final SpokenTime from;
+
+  /// Null if no end is in sight.
+  final SpokenTime? until;
+
+  /// Whether there is even more after that.
+  final bool again;
+}
+
+/// It starts within [minutes].
+class WetSoon extends Outlook {
+  const WetSoon(this.now, this.wet, this.minutes, {required this.until});
+  final Sky now;
+  final Wet wet;
+  final int minutes;
+  final SpokenTime? until;
+}
+
+/// It stops within [minutes].
+class DrySoon extends Outlook {
+  const DrySoon(this.kind, this.minutes, {required this.then});
+  final WeatherKind kind;
+  final int minutes;
+  final Sky then;
+}
+
+/// A dry day, but [kind] is not impossible.
+class SlightChance extends Outlook {
+  const SlightChance(this.sky, this.kind);
+  final Sky sky;
+  final WeatherKind kind;
+}
+
+/// Several wet periods during a day.
+class WetOnAndOff extends Outlook {
+  const WetOnAndOff(this.sky, this.wet);
+  final Sky sky;
+  final Wet wet;
+}
+
+/// One wet period during a day.
+class WetDuring extends Outlook {
+  const WetDuring(this.sky, this.wet, this.from, this.until);
+  final Sky sky;
+  final Wet wet;
+  final SpokenTime from;
+
+  /// Null if it lasts until the end of the day.
+  final SpokenTime? until;
+}
+
+/// Advice, or something remarkable.
+sealed class Extra {
+  const Extra();
+}
+
+class StormWarning extends Extra {
+  const StormWarning();
+}
+
+class FeelsCold extends Extra {
+  const FeelsCold(this.temperature);
+  final double temperature;
+}
+
+class TakeUmbrella extends Extra {
+  const TakeUmbrella();
+}
+
+class PoorAir extends Extra {
+  const PoorAir();
+}
+
+class StrongWind extends Extra {
+  const StrongWind();
+}
+
+class StrongSun extends Extra {
+  const StrongSun();
+}
+
+class HighPollen extends Extra {
+  const HighPollen(this.plant);
+  final Plant plant;
+}
+
+/// [temperature] is today's and [reference] yesterday's, or tomorrow's and
+/// today's if [isTomorrow].
+class TemperatureChange extends Extra {
+  const TemperatureChange(
+    this.temperature,
+    this.reference, {
+    required this.isTomorrow,
+  });
+  final double temperature;
+  final double reference;
+  final bool isTomorrow;
+}
 
 /// The weather that decides the background colour right now: rain or snow that
 /// is falling or coming within twelve hours, else the current sky.
@@ -19,149 +199,280 @@ WeatherKind kindOfDay(List<HourlyWeather> hours) {
   return spells.isEmpty ? _mainSky(hours) : _mainKind(spells);
 }
 
-/// Names the weather of a whole [day] in a few words, for lists.
-String summarizeDay(DailyWeather day, List<HourlyWeather> hours) {
-  final kind = kindOfDay(hours);
-  if (!kind.isWet) return _capitalize(_skyWord(kind, isDay: true));
-  return day.condition.kind == kind
-      ? day.condition.description
-      : _capitalize(_kindNoun(kind));
-}
-
-/// Tells the weather of the next [hours] in one or two short sentences.
-String describeNext(List<HourlyWeather> hours, DailyWeather today) {
+/// The weather in the 24 hours from [moment].
+///
+/// Rain can only be told to the minute if the weather was [loadedAt] a time
+/// not long before.
+Story storyOfNext(
+  Weather weather,
+  DateTime moment, {
+  required DateTime loadedAt,
+}) {
+  final hours = weather.next24Hours(moment);
+  final today = weather.dayAt(moment);
   final now = hours.first;
   final spells = WetSpell.find(hours);
+  final isFresh =
+      moment.difference(loadedAt) < const Duration(minutes: 30) &&
+      !moment.isBefore(loadedAt);
+  final wetKind = spells.isNotEmpty && spells.first.start < 12
+      ? spells.first.kind
+      : null;
+  final air = weather.air?.next12Hours(weather.localTime(moment));
+
+  return (
+    outlook:
+        (isFresh ? _outlookOfMinutes(weather, moment, hours, spells) : null) ??
+        _outlookOfHours(hours, spells),
+    extra:
+        _severeExtra(wetKind, now.feelsLike) ??
+        ((air?.isPoorNow ?? false) ? const PoorAir() : null) ??
+        _skyExtra(
+          windSpeed: hours
+              .take(12)
+              .map((hour) => hour.windSpeed)
+              .reduce((a, b) => a > b ? a : b),
+          uvIndex: now.isDay && now.time.hour < 16 ? today.uvIndexMax : null,
+        ) ??
+        (air?.highPollen == null ? null : HighPollen(air!.highPollen!)) ??
+        _temperatureChange(weather, moment),
+  );
+}
+
+/// The weather of a whole [day] with these [hours].
+Story storyOfDay(DailyWeather day, List<HourlyWeather> hours) {
+  final spells = WetSpell.find(hours);
+  return (
+    outlook: _outlookOfDay(day, hours, spells),
+    extra:
+        _severeExtra(
+          spells.isEmpty ? null : _mainKind(spells),
+          day.feelsLikeMax,
+        ) ??
+        _skyExtra(windSpeed: day.windSpeedMax, uvIndex: day.uvIndexMax),
+  );
+}
+
+/// The first rain in [hours], for lists. Null if it stays dry.
+///
+/// `from` is null if it is already wet, `until` if no end is in sight.
+({WeatherKind kind, DateTime? from, DateTime? until})? firstRain(
+  List<HourlyWeather> hours,
+) {
+  final spell = WetSpell.find(hours).firstOrNull;
+  if (spell == null) return null;
+  return (
+    kind: spell.kind,
+    from: spell.start == 0 ? null : spell.startTime,
+    until: spell.isOpen ? null : spell.endTime,
+  );
+}
+
+/// Finds out from the quarters of an hour whether it starts or stops to rain
+/// soon. Null if not, or if they contradict the hours.
+Outlook? _outlookOfMinutes(
+  Weather weather,
+  DateTime moment,
+  List<HourlyWeather> hours,
+  List<WetSpell> spells,
+) {
+  const quarter = Duration(minutes: 15);
+  const horizon = 120;
+  // This long without rain counts as the end of it.
+  const dryQuarters = 4;
+
+  final spell = spells.firstOrNull;
+  // The hours also decide the colour of the page.
+  if (spell == null || spell.start > 3) return null;
+  final now = weather.localTime(moment);
+  final quarters = weather.quarters
+      .where((q) => q.time.add(quarter).isAfter(now))
+      .toList();
+  if (quarters.isEmpty) return null;
+  int minutesTo(QuarterHour q) => q.time.difference(now).inMinutes;
+
+  if (quarters.first.isWet) {
+    if (spell.start > 0) return null;
+    for (var i = 1; i + dryQuarters <= quarters.length; i++) {
+      final minutes = minutesTo(quarters[i]);
+      if (minutes > horizon) return null;
+      if (quarters.skip(i).take(dryQuarters).any((q) => q.isWet)) continue;
+      final end = quarters[i].time;
+      final after = hours.lastWhere((hour) => !hour.time.isAfter(end));
+      return DrySoon(spell.kind, minutes, then: _skyOf(after));
+    }
+    return null;
+  }
+  final next = quarters.where((q) => q.isWet).firstOrNull;
+  if (next == null || minutesTo(next) > horizon) return null;
+  final isLong = spell.isOpen || spell.length > 12;
+  return WetSoon(
+    _skyOf(hours.first),
+    _wetOf(spell),
+    minutesTo(next),
+    until: isLong || spell.endTime.difference(next.time).inMinutes < 60
+        ? null
+        : _spoken(spell.endTime, now: now, after: next.time),
+  );
+}
+
+Outlook _outlookOfHours(List<HourlyWeather> hours, List<WetSpell> spells) {
+  final now = hours.first;
   final spell = spells.firstOrNull;
   final later = spells.elementAtOrNull(1);
+  if (spell == null) return _dryFromNow(hours);
 
-  final String text;
-  if (spell == null) {
-    text = _dryFromNow(hours);
-  } else if (spell.start == 0) {
-    final wet = _capitalize(_noun(spell));
-    if (spell.length > 12) {
-      text = '$wet for most of the next 24 hours.';
-    } else {
-      final end = _hour(spell.endTime);
-      // Much later, the bare hour would be ambiguous.
-      text = later == null || later.start >= 12
-          ? '$wet until $end, then ${_adjective(hours[spell.end])}.'
-          : '$wet until $end, then dry until ${_hour(later.startTime)}.';
-    }
-  } else {
-    final wet = _capitalize(_noun(spell));
-    final from = '${_hour(spell.startTime)}${_whenFrom(now.time, spell)}';
-    final until = spell.isOpen || spell.length > 12
-        ? ' onwards'
-        : ' until ${_hour(spell.endTime)}${later == null ? '' : ' and again later'}';
-    text = '${_capitalize(_adjective(now))} for now. $wet from $from$until.';
-  }
-
-  return text +
-      _tip(
-        feelsLike: now.feelsLike,
-        wet: spell != null && spell.start < 12 ? spell.kind : null,
-        windSpeed: hours
-            .take(12)
-            .map((hour) => hour.windSpeed)
-            .reduce((a, b) => a > b ? a : b),
-        uvIndex: now.isDay && now.time.hour < 16 ? today.uvIndexMax : null,
-      );
-}
-
-/// Tells the weather of a whole [day] in one or two short sentences.
-String describeDay(DailyWeather day, List<HourlyWeather> hours) {
-  final spells = WetSpell.find(hours);
-  final spell = spells.firstOrNull;
-  final sky = _capitalize(_skyWord(_mainSky(hours), isDay: true));
-  final wetHours = spells.fold(0, (sum, spell) => sum + spell.length);
-  final wet = spells.isEmpty
-      ? ''
-      : _amountOf(
-          _mainKind(spells),
-          spells.fold(0, (sum, spell) => sum + spell.precipitation),
-        );
-
-  final String text;
-  if (spell == null) {
-    text = day.condition.kind.isWet
-        ? '$sky, with a slight chance of ${_kindNoun(day.condition.kind)}.'
-        : '$sky${_andDry(_mainSky(hours))} all day.';
-  } else if (wetHours > 12) {
-    text = '${_capitalize(wet)} for most of the day.';
-  } else if (spells.length > 1) {
-    text = '$sky, with $wet on and off.';
-  } else if (spell.start == 0) {
-    text =
-        '${_capitalize(wet)} until '
-        '${_hour(spell.endTime)}${_partOfDay(spell.endTime)}, '
-        'then ${sky.toLowerCase()}.';
-  } else {
-    final from = '${_hour(spell.startTime)}${_partOfDay(spell.startTime)}';
-    final until = spell.isOpen ? 'onwards' : 'until ${_hour(spell.endTime)}';
-    text = '$sky, with $wet from $from $until.';
-  }
-
-  return text +
-      _tip(
-        feelsLike: day.feelsLikeMax,
-        wet: spells.isEmpty ? null : _mainKind(spells),
-        windSpeed: day.windSpeedMax,
-        uvIndex: day.uvIndexMax,
-      );
-}
-
-/// Sums up the next [hours] in a few words, for lists.
-String summarizeNext(List<HourlyWeather> hours) {
-  final spell = WetSpell.find(hours).firstOrNull;
-  if (spell == null) return 'Dry';
-  final wet = _capitalize(_kindNoun(spell.kind));
+  final wet = _wetOf(spell);
   if (spell.start == 0) {
-    return spell.isOpen ? wet : '$wet until ${formatTime(spell.endTime)}';
+    if (spell.length > 12) return MostlyWet(wet, next24Hours: true);
+    return WetUntil(
+      wet,
+      _spoken(spell.endTime, now: now.time),
+      then: _skyOf(hours[spell.end]),
+      dryUntil: later == null || later.start >= 12
+          ? null
+          : _spoken(later.startTime, now: now.time, after: spell.endTime),
+    );
   }
-  final from = '$wet from ${formatTime(spell.startTime)}';
-  return spell.isOpen ? from : '$from to ${formatTime(spell.endTime)}';
+  final isLong = spell.isOpen || spell.length > 12;
+  final from = _spoken(spell.startTime, now: now.time, isStart: true);
+  final until = isLong
+      ? null
+      : _spoken(spell.endTime, now: now.time, after: spell.startTime);
+  // "From nine until nine in the morning" would be hard to understand.
+  final isOvernight =
+      until?.hint == TimeHint.morning && _partOf(from.time) == TimeHint.evening;
+  return WetLater(
+    _skyOf(now),
+    wet,
+    from: isOvernight ? (time: from.time, hint: TimeHint.tonight) : from,
+    until: until,
+    again: !isLong && later != null,
+  );
 }
 
-/// Formats [time] like 07:05.
-String formatTime(DateTime time) =>
-    '${'${time.hour}'.padLeft(2, '0')}:${'${time.minute}'.padLeft(2, '0')}';
-
-String _dryFromNow(List<HourlyWeather> hours) {
+Outlook _dryFromNow(List<HourlyWeather> hours) {
   final now = hours.first;
   final hour = now.time.hour;
   if (!now.isDay && (hour >= 16 || hour < 4)) {
-    return 'A ${_adjective(now)}, dry night.';
+    return DryNight(_skyOf(now).kind);
   }
   final today = hours.where((h) => h.time.day == now.time.day).toList();
   final sky = _mainSky(today);
-  final isDay = today.any((hour) => hour.isDay);
   if (now.isDay && now.condition.kind != sky) {
-    return '${_capitalize(_adjective(now))} for now, '
-        'later ${_skyWord(sky, isDay: true)}. It stays dry.';
+    return DryWithChange(_skyOf(now), (kind: sky, isDay: true));
   }
-  final span = hour < 12 ? 'all day' : 'for the rest of the day';
-  return '${_capitalize(_skyWord(sky, isDay: isDay))}${_andDry(sky)} $span.';
+  return DryDay((
+    kind: sky,
+    isDay: today.any((hour) => hour.isDay),
+  ), isWholeDay: hour < 12);
 }
 
-/// At most one piece of advice, the most important one.
-String _tip({
-  required double feelsLike,
-  required WeatherKind? wet,
-  required double windSpeed,
-  required double? uvIndex,
-}) {
-  final cold = feelsLike.round();
-  if (wet == WeatherKind.storm) return ' Stay indoors if you can.';
-  if (cold <= -3) {
-    return ' It feels like minus ${_number(-cold)}, so dress warmly.';
+Outlook _outlookOfDay(
+  DailyWeather day,
+  List<HourlyWeather> hours,
+  List<WetSpell> spells,
+) {
+  final Sky sky = (kind: _mainSky(hours), isDay: true);
+  if (spells.isEmpty) {
+    return day.condition.kind.isWet
+        ? SlightChance(sky, day.condition.kind)
+        : DryDay(sky, isWholeDay: true);
   }
-  if (wet == WeatherKind.rain) return ' Take an umbrella.';
-  if (windSpeed >= 40) return ' The wind is strong, so take a jacket.';
-  if ((uvIndex ?? 0) >= 6) return ' The sun is strong, so use sunscreen.';
-  return '';
+  final amount = spells.fold(0.0, (sum, spell) => sum + spell.precipitation);
+  final wet = _wet(_mainKind(spells), amount);
+  final wetHours = spells.fold(0, (sum, spell) => sum + spell.length);
+  if (wetHours > 12) return MostlyWet(wet, next24Hours: false);
+  if (spells.length > 1) return WetOnAndOff(sky, wet);
+
+  final spell = spells.single;
+  if (spell.start == 0) {
+    return WetUntil(wet, (
+      time: spell.endTime,
+      hint: _partOf(spell.endTime),
+    ), then: sky);
+  }
+  return WetDuring(
+    sky,
+    wet,
+    (time: spell.startTime, hint: _partOf(spell.startTime)),
+    spell.isOpen
+        ? null
+        : (
+            time: spell.endTime,
+            hint: _isNear(spell.endTime, spell.startTime)
+                ? null
+                : _partOf(spell.endTime),
+          ),
+  );
 }
+
+Extra? _severeExtra(WeatherKind? wet, double feelsLike) {
+  if (wet == WeatherKind.storm) return const StormWarning();
+  if (feelsLike.round() <= -3) return FeelsCold(feelsLike);
+  if (wet == WeatherKind.rain) return const TakeUmbrella();
+  return null;
+}
+
+Extra? _skyExtra({required double windSpeed, required double? uvIndex}) {
+  if (windSpeed >= 40) return const StrongWind();
+  if ((uvIndex ?? 0) >= 6) return const StrongSun();
+  return null;
+}
+
+/// Compares today with yesterday. Late in the day, tomorrow is more
+/// interesting.
+Extra? _temperatureChange(Weather weather, DateTime moment) {
+  final isTomorrow = weather.localTime(moment).hour >= 16;
+  final today = weather.dayAt(moment);
+  final day = isTomorrow ? weather.daysAfter(moment).firstOrNull : today;
+  final reference = isTomorrow ? today : weather.dayBefore(moment);
+  if (day == null || reference == null) return null;
+  final (a, b) = (day.temperatureMax, reference.temperatureMax);
+  if ((a.round() - b.round()).abs() < 3) return null;
+  return TemperatureChange(a, b, isTomorrow: isTomorrow);
+}
+
+/// Up to six hours ahead, everybody understands the bare hour.
+bool _isNear(DateTime time, DateTime reference) =>
+    time.difference(reference) <= const Duration(hours: 6);
+
+/// Adds a hint to [time] if it is needed for somebody who hears it [now], and
+/// has just heard of the time [after].
+SpokenTime _spoken(
+  DateTime time, {
+  required DateTime now,
+  DateTime? after,
+  bool isStart = false,
+}) {
+  if (_isNear(time, after ?? now)) return (time: time, hint: null);
+  final isToday = time.day == now.day;
+  final part = _partOf(time);
+  if (isToday) {
+    return (time: time, hint: part == TimeHint.evening ? .tonight : part);
+  }
+  // Midnight belongs to the evening before it.
+  if (time.hour == 0) return (time: time, hint: null);
+  if (isStart && time.hour < 6) return (time: time, hint: .tonight);
+  if (!isStart && time.hour < 12) return (time: time, hint: .morning);
+  return (
+    time: time,
+    hint: switch (time.hour) {
+      < 12 => .tomorrowMorning,
+      12 => .tomorrowNoon,
+      < 18 => .tomorrowAfternoon,
+      _ => .tomorrowEvening,
+    },
+  );
+}
+
+/// Null for noon and midnight, which have their own words.
+TimeHint? _partOf(DateTime time) => switch (time.hour) {
+  0 || 12 => null,
+  < 12 => .morning,
+  < 18 => .afternoon,
+  _ => .evening,
+};
 
 /// The most common dry sky, by day if there is any daylight.
 WeatherKind _mainSky(List<HourlyWeather> hours) {
@@ -175,24 +486,11 @@ WeatherKind _mainSky(List<HourlyWeather> hours) {
   return counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
 }
 
-String _adjective(HourlyWeather hour) =>
-    _skyWord(hour.condition.kind, isDay: hour.isDay);
-
-String _skyWord(WeatherKind kind, {required bool isDay}) => switch (kind) {
-  WeatherKind.clear => isDay ? 'sunny' : 'clear',
-  WeatherKind.partlyCloudy => 'partly cloudy',
-  WeatherKind.fog => 'foggy',
-  // An unlikely shower still means clouds.
-  WeatherKind.cloudy ||
-  WeatherKind.rain ||
-  WeatherKind.snow ||
-  WeatherKind.storm => 'cloudy',
-};
-
-String _andDry(WeatherKind sky) => switch (sky) {
-  WeatherKind.clear || WeatherKind.partlyCloudy => ' and dry',
-  _ => ', but dry',
-};
+/// An unlikely shower still means clouds.
+Sky _skyOf(HourlyWeather hour) => (
+  kind: hour.condition.kind.isWet ? WeatherKind.cloudy : hour.condition.kind,
+  isDay: hour.isDay,
+);
 
 /// The worst or else the most common kind of several spells.
 WeatherKind _mainKind(List<WetSpell> spells) {
@@ -205,51 +503,7 @@ WeatherKind _mainKind(List<WetSpell> spells) {
       : WeatherKind.rain;
 }
 
-String _noun(WetSpell spell) => _amountOf(spell.kind, spell.precipitation);
+Wet _wetOf(WetSpell spell) => _wet(spell.kind, spell.precipitation);
 
-String _amountOf(WeatherKind kind, double millimetres) {
-  final noun = _kindNoun(kind);
-  return millimetres < 1 && kind != WeatherKind.storm ? 'a little $noun' : noun;
-}
-
-String _kindNoun(WeatherKind kind) => switch (kind) {
-  WeatherKind.snow => 'snow',
-  WeatherKind.storm => 'thunderstorms',
-  _ => 'rain',
-};
-
-/// Says which day or part of the day [spell] starts in, where the bare hour
-/// would be ambiguous.
-String _whenFrom(DateTime now, WetSpell spell) {
-  final start = spell.startTime;
-  if (start.day == now.day) return spell.start < 12 ? '' : _partOfDay(start);
-  if (start.hour == 0) return '';
-  if (start.hour < 6) return ' tonight';
-  if (start.hour == 12) return ' tomorrow';
-  return ' tomorrow ${_partName(start)}';
-}
-
-String _partOfDay(DateTime time) =>
-    time.hour % 12 == 0 ? '' : ' in the ${_partName(time)}';
-
-String _partName(DateTime time) => switch (time.hour) {
-  < 12 => 'morning',
-  < 18 => 'afternoon',
-  _ => 'evening',
-};
-
-String _hour(DateTime time) => switch (time.hour) {
-  0 => 'midnight',
-  12 => 'noon',
-  final hour => _number(hour % 12),
-};
-
-String _number(int number) =>
-    const [
-      ...['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'],
-      ...['eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'],
-      ...['fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'],
-    ].elementAtOrNull(number) ??
-    '$number';
-
-String _capitalize(String text) => text[0].toUpperCase() + text.substring(1);
+Wet _wet(WeatherKind kind, double millimetres) =>
+    (kind: kind, isLittle: millimetres < 1 && kind != WeatherKind.storm);

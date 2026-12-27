@@ -3,17 +3,17 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models/weather.dart';
 import '../models/weather_exception.dart';
 import '../models/weather_report.dart';
 import '../models/weather_story.dart';
 import '../state/place_weather.dart';
+import '../l10n/app_localizations.dart';
+import '../text/formats.dart';
 import '../theme/sky_palette.dart';
 import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
-import '../widgets/format.dart';
 import '../widgets/hourly_chart.dart';
 import '../widgets/reveal.dart';
 import '../widgets/sky_page.dart';
@@ -52,6 +52,24 @@ class _PlacePageState extends State<PlacePage> {
   /// Null until an hour is picked, which then decides the colour of the page.
   DateTime? _pickedTime;
 
+  /// Keeps "in about 20 minutes" and the current hour right.
+  late final _minuteTimer = Timer.periodic(
+    const Duration(minutes: 1),
+    (_) => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _minuteTimer;
+  }
+
+  @override
+  void dispose() {
+    _minuteTimer.cancel();
+    super.dispose();
+  }
+
   void _pick(DateTime? time) {
     if (time != _pickedTime) setState(() => _pickedTime = time);
   }
@@ -64,7 +82,7 @@ class _PlacePageState extends State<PlacePage> {
 
   Widget _buildPage() {
     final PlacePage(:weather, :index, :count, :onOpenCities) = widget;
-    final city = weather.city ?? 'My location';
+    final city = weather.city ?? AppLocalizations.of(context).myLocation;
     final header = _Header(
       city: city,
       index: index,
@@ -154,7 +172,10 @@ class _Loading extends StatelessWidget {
         delay: const Duration(seconds: 1),
         child: Semantics(
           liveRegion: true,
-          child: Text('Looking at the sky…', style: texts.headlineLarge),
+          child: Text(
+            AppLocalizations.of(context).looking,
+            style: texts.headlineLarge,
+          ),
         ),
       ),
     );
@@ -183,7 +204,7 @@ class _Header extends StatelessWidget {
       children: [
         Semantics(
           button: true,
-          hint: 'Shows all cities',
+          hint: AppLocalizations.of(context).showCities,
           child: InkWell(
             onTap: onOpenCities,
             child: ConstrainedBox(
@@ -222,6 +243,15 @@ class _Header extends StatelessWidget {
   }
 }
 
+String _explain(Failure failure, AppLocalizations texts) => switch (failure) {
+  Failure.locationOff => texts.locationOff,
+  Failure.locationDenied => texts.locationDenied,
+  Failure.locationBlocked => texts.locationBlocked,
+  Failure.noPosition => texts.noPosition,
+  Failure.serviceDown => texts.serviceDown,
+  Failure.offline => texts.offline,
+};
+
 class _ErrorMessage extends StatelessWidget {
   const _ErrorMessage(
     this.error, {
@@ -237,26 +267,34 @@ class _ErrorMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(error.message, style: theme.textTheme.headlineMedium),
+          Text(
+            _explain(error.failure, texts),
+            style: theme.textTheme.headlineMedium,
+          ),
           const SizedBox(height: 24),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               OutlinedButton(
-                onPressed: error.settings == null ? onRetry : onOpenSettings,
+                onPressed: error.failure.settings == null
+                    ? onRetry
+                    : onOpenSettings,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   side: BorderSide(color: theme.colorScheme.onSurface),
                   textStyle: theme.textTheme.bodyLarge,
                 ),
                 child: Text(
-                  error.settings == null ? 'Try again' : 'Open settings',
+                  error.failure.settings == null
+                      ? texts.tryAgain
+                      : texts.openSettings,
                 ),
               ),
               TextButton(
@@ -265,7 +303,7 @@ class _ErrorMessage extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                   textStyle: theme.textTheme.bodyLarge,
                 ),
-                child: const Text('Choose a city'),
+                child: Text(texts.chooseCity),
               ),
             ],
           ),
@@ -353,11 +391,12 @@ class _ReportState extends State<_Report> {
   }
 
   void _onRefreshStatus(RefreshIndicatorStatus? status) {
+    final texts = AppLocalizations.of(context);
     final text = switch (status) {
-      RefreshIndicatorStatus.drag => 'Pull to refresh',
-      RefreshIndicatorStatus.armed => 'Release to refresh',
+      RefreshIndicatorStatus.drag => texts.pullToRefresh,
+      RefreshIndicatorStatus.armed => texts.releaseToRefresh,
       RefreshIndicatorStatus.snap ||
-      RefreshIndicatorStatus.refresh => 'Updating…',
+      RefreshIndicatorStatus.refresh => texts.updating,
       RefreshIndicatorStatus.canceled => '',
       // [_refresh] shows the result.
       RefreshIndicatorStatus.done || null => null,
@@ -368,7 +407,8 @@ class _ReportState extends State<_Report> {
   Future<void> _refresh() async {
     final succeeded = await widget.onRefresh();
     if (!mounted) return;
-    _refreshText.value = succeeded ? 'Updated just now' : 'Could not update';
+    final texts = AppLocalizations.of(context);
+    _refreshText.value = succeeded ? texts.updatedNow : texts.updateFailed;
     _hideRefreshText?.cancel();
     _hideRefreshText = Timer(
       const Duration(seconds: 2),
@@ -391,6 +431,7 @@ class _ReportState extends State<_Report> {
 
   @override
   Widget build(BuildContext context) {
+    final formats = Formats.of(context);
     final weather = widget.report.weather;
     final now = clock.now();
     final hours = widget.hours;
@@ -423,7 +464,13 @@ class _ReportState extends State<_Report> {
                     child: _Now(
                       header: widget.header,
                       temperature: hours.first.temperature,
-                      story: describeNext(hours, today),
+                      story: formats.writer.tell(
+                        storyOfNext(
+                          weather,
+                          now,
+                          loadedAt: widget.report.loadedAt,
+                        ),
+                      ),
                       outdatedSince: widget.outdatedSince,
                       fadesIn: widget.fadesIn,
                       isAtTop: _isAtTop,
@@ -499,6 +546,7 @@ class _Now extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final formats = Formats.of(context);
     final texts = Theme.of(context).textTheme;
     return SafeArea(
       child: Column(
@@ -524,7 +572,7 @@ class _Now extends StatelessWidget {
                         child: Transform.translate(
                           offset: const Offset(-8, 0),
                           child: _ChangingText(
-                            formatDegrees(temperature),
+                            formats.degrees(temperature),
                             // Already huge, so it doesn't need to grow further.
                             textScaler: TextScaler.noScaling,
                             style: texts.displayLarge,
@@ -552,7 +600,7 @@ class _Now extends StatelessWidget {
                 enabled: fadesIn,
                 child: IconButton(
                   onPressed: onScrollDown,
-                  tooltip: 'Show the forecast',
+                  tooltip: AppLocalizations.of(context).showForecast,
                   constraints: const BoxConstraints(
                     minWidth: 56,
                     minHeight: 56,
@@ -605,11 +653,13 @@ class _OutdatedText extends StatelessWidget {
     final theme = Theme.of(context);
     // Unlike the forecast, this is about the user's own clock.
     final local = time.toLocal();
+    final texts = AppLocalizations.of(context);
+    final at = Formats.of(context).time(local);
     final isToday = DateUtils.isSameDay(local, clock.now().toLocal());
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Text(
-        'Updated ${isToday ? '' : 'yesterday '}at ${formatTime(local)}',
+        isToday ? texts.updatedAt(at) : texts.updatedYesterdayAt(at),
         style: theme.textTheme.bodySmall!.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -641,12 +691,14 @@ class _Ahead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = hours.first;
+    final texts = AppLocalizations.of(context);
+    final formats = Formats.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 56),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Title('Next 24 hours'),
+          _Title(texts.next24Hours),
           HourlyChart(
             hours: hours,
             startsNow: true,
@@ -654,28 +706,31 @@ class _Ahead extends StatelessWidget {
             onSelected: onHourSelected,
           ),
           const SizedBox(height: 48),
-          const _Title('Next days'),
+          _Title(texts.nextDays),
           for (final (index, day) in days.indexed)
             _DayRow(
               day,
-              summary: summarizeDay(day, weather.hoursOf(day)),
+              summary: formats.writer.day(
+                day.condition,
+                kindOfDay(weather.hoursOf(day)),
+              ),
               onTap: () => onOpenDay(index),
             ),
           const SizedBox(height: 44),
-          const _Title('Today'),
+          _Title(texts.today),
           FactGrid([
             (
-              'High / low',
-              '${formatDegrees(today.temperatureMax)} / '
-                  '${formatDegrees(today.temperatureMin)}',
+              texts.highLow,
+              '${formats.degrees(today.temperatureMax)} / '
+                  '${formats.degrees(today.temperatureMin)}',
             ),
-            ('Feels like', formatDegrees(now.feelsLike)),
-            ('Wind', '${now.windSpeed.round()} km/h'),
-            ('Humidity', '${now.humidity}%'),
-            ('Precipitation', formatMillimetres(today.precipitationSum)),
-            ('UV index', '${today.uvIndexMax?.round() ?? '–'}'),
-            ('Sunrise', formatTime(today.sunrise)),
-            ('Sunset', formatTime(today.sunset)),
+            (texts.feelsLike, formats.degrees(now.feelsLike)),
+            (texts.wind, formats.speed(now.windSpeed)),
+            (texts.humidity, formats.percent(now.humidity)),
+            (texts.precipitation, formats.rain(today.precipitationSum)),
+            (texts.uvIndex, '${today.uvIndexMax?.round() ?? '–'}'),
+            (texts.sunrise, formats.time(today.sunrise)),
+            (texts.sunset, formats.time(today.sunset)),
           ]),
         ],
       ),
@@ -710,6 +765,7 @@ class _DayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final formats = Formats.of(context);
     final secondary = theme.colorScheme.onSurfaceVariant;
     final amount = day.precipitationSum;
     return MergeSemantics(
@@ -732,13 +788,13 @@ class _DayRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        DateFormat.EEEE().format(day.date),
+                        formats.weekday(day.date),
                         style: theme.textTheme.titleMedium,
                       ),
                       Text(
                         [
                           summary,
-                          if (amount >= 0.05) formatMillimetres(amount),
+                          if (amount >= 0.05) formats.rain(amount),
                         ].join(', '),
                         style: theme.textTheme.bodyMedium!.copyWith(
                           color: secondary,
@@ -758,14 +814,14 @@ class _DayRow extends StatelessWidget {
                     child: Row(
                       children: [
                         Text(
-                          formatDegrees(day.temperatureMax),
+                          formats.degrees(day.temperatureMax),
                           style: theme.textTheme.titleLarge,
                         ),
                         Container(
                           constraints: const BoxConstraints(minWidth: 48),
                           alignment: Alignment.centerRight,
                           child: Text(
-                            formatDegrees(day.temperatureMin),
+                            formats.degrees(day.temperatureMin),
                             style: theme.textTheme.titleLarge!.copyWith(
                               color: secondary,
                             ),

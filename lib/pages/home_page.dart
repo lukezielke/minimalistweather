@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/place.dart';
+import '../models/settings.dart';
 import '../services/saved_places.dart';
 import '../services/saved_reports.dart';
 import '../services/weather_report_loader.dart';
+import '../state/app_settings.dart';
 import '../state/place_weather.dart';
 import '../state/places.dart';
 import 'cities_page.dart';
@@ -40,6 +42,7 @@ class _HomePageState extends State<HomePage> {
   late final Places _places;
   int _index = 0;
   bool _isFirstFrame = true;
+  Language? _language;
 
   @override
   void initState() {
@@ -60,6 +63,18 @@ class _HomePageState extends State<HomePage> {
     }
     _places.items.first.loadIfStale();
     WidgetsBinding.instance.addPostFrameCallback((_) => _isFirstFrame = false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final language = SettingsScope.of(context).language;
+    final location = _places.items.first;
+    // The name of the city depends on the language.
+    if (_language != null && _language != language && location.report != null) {
+      location.load();
+    }
+    _language = language;
   }
 
   Future<void> _restoreLater() async {

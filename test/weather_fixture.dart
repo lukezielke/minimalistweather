@@ -32,6 +32,7 @@ Map<String, dynamic> weatherJson(
   double windSpeed = 12,
   double uvIndex = 0.8,
   double precipitation = 1.2,
+  Map<int, double> temperaturesMax = const {},
 }) {
   final midnight = DateTime.utc(today.year, today.month, today.day);
   String iso(DateTime time) => time.toIso8601String().substring(0, 16);
@@ -60,7 +61,7 @@ Map<String, dynamic> weatherJson(
     'daily': <String, dynamic>{
       'time': daily((i) => at(i, 0).substring(0, 10)),
       'weather_code': daily((i) => dailyCodes[i] ?? otherCode),
-      'temperature_2m_max': daily<num>((i) => i + 20.4),
+      'temperature_2m_max': daily<num>((i) => temperaturesMax[i] ?? i + 20.4),
       'temperature_2m_min': daily<num>((i) => i - 5.3),
       'apparent_temperature_max': daily<num>((_) => feelsLike),
       'sunrise': daily((i) => at(i, 8, 15)),
@@ -69,6 +70,10 @@ Map<String, dynamic> weatherJson(
       'precipitation_sum': daily<num?>((_) => precipitation),
       'wind_speed_10m_max': daily<num>((_) => windSpeed),
       'relative_humidity_2m_mean': daily<num>((_) => 72),
+    },
+    'minutely_15': <String, dynamic>{
+      'time': <String>[],
+      'precipitation': <num>[],
     },
   };
 }

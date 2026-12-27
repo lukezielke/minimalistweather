@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minimal_weather/widgets/format.dart';
+import 'package:minimal_weather/l10n/app_localizations.dart';
 import 'package:minimal_weather/widgets/hourly_chart.dart';
 
 import '../weather_fixture.dart';
@@ -19,6 +19,8 @@ void main() {
     var selected = 0;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SingleChildScrollView(
             child: Column(
@@ -112,13 +114,5 @@ void main() {
       ),
     );
     semantics.dispose();
-  });
-
-  test('formats numbers', () {
-    expect(formatDegrees(-0.4), '0°');
-    expect(formatDegrees(-3.6), '−4°');
-    expect(formatMillimetres(0.04), '0 mm');
-    expect(formatMillimetres(0.35), '0.4 mm');
-    expect(formatMillimetres(12.6), '13 mm');
   });
 }

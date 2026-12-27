@@ -1,3 +1,4 @@
+import 'air_quality.dart';
 import 'weather_condition.dart';
 
 /// A forecast as returned by the Open-Meteo API.
@@ -10,12 +11,31 @@ class Weather {
     required this.utcOffset,
     required this.hourly,
     required this.daily,
+    this.quarters = const [],
+    this.air,
   });
 
+  /// Versions before 1.1 stored forecasts without `minutely_15` and `air`.
   factory Weather.fromJson(Map<String, dynamic> json) => Weather(
     utcOffset: Duration(seconds: json['utc_offset_seconds'] as int),
     hourly: HourlyWeather.listFromJson(json['hourly'] as Map<String, dynamic>),
     daily: DailyWeather.listFromJson(json['daily'] as Map<String, dynamic>),
+    quarters: switch (json['minutely_15']) {
+      final Map<String, dynamic> quarters => QuarterHour.listFromJson(quarters),
+      _ => const [],
+    },
+    air: switch (json['air']) {
+      final Map<String, dynamic> air => AirQuality.fromJson(air),
+      _ => null,
+    },
+  );
+
+  Weather withAir(AirQuality? air) => Weather(
+    utcOffset: utcOffset,
+    hourly: hourly,
+    daily: daily,
+    quarters: quarters,
+    air: air,
   );
 
   /// The same format as [Weather.fromJson] reads, to store the forecast.
@@ -23,15 +43,26 @@ class Weather {
     'utc_offset_seconds': utcOffset.inSeconds,
     'hourly': HourlyWeather.listToJson(hourly),
     'daily': DailyWeather.listToJson(daily),
+    'minutely_15': {
+      'time': [for (final quarter in quarters) _formatTime(quarter.time)],
+      'precipitation': [for (final quarter in quarters) quarter.precipitation],
+    },
+    'air': ?air?.toJson(),
   };
 
   final Duration utcOffset;
 
-  /// One entry per hour, starting at midnight of the day it was loaded.
+  /// One entry per hour, starting at midnight of the day before it was loaded.
   final List<HourlyWeather> hourly;
 
-  /// One entry per day, starting with the day it was loaded.
+  /// One entry per day, starting with the day before it was loaded.
   final List<DailyWeather> daily;
+
+  /// Precipitation for some hours after it was loaded.
+  final List<QuarterHour> quarters;
+
+  /// Null if it couldn't be loaded.
+  final AirQuality? air;
 
   /// What a clock at the forecast's location shows at [moment].
   DateTime localTime(DateTime moment) => moment.toUtc().add(utcOffset);
@@ -53,6 +84,12 @@ class Weather {
     );
   }
 
+  /// The day before the one containing [moment], if it is known.
+  DailyWeather? dayBefore(DateTime moment) {
+    final yesterday = dayAt(moment).date.subtract(const Duration(days: 1));
+    return daily.where((day) => day.date == yesterday).firstOrNull;
+  }
+
   /// The days after the one containing [moment].
   List<DailyWeather> daysAfter(DateTime moment) {
     final today = dayAt(moment);
@@ -65,6 +102,25 @@ class Weather {
         .where((h) => !h.time.isBefore(day.date) && h.time.isBefore(end))
         .toList();
   }
+}
+
+class QuarterHour {
+  const QuarterHour(this.time, this.precipitation);
+
+  final DateTime time;
+
+  /// In millimetres.
+  final double precipitation;
+
+  bool get isWet => precipitation >= 0.1;
+
+  static List<QuarterHour> listFromJson(Map<String, dynamic> json) => [
+    for (final (i, time) in (json['time'] as List).indexed)
+      QuarterHour(
+        _parseTime(time as String),
+        (json['precipitation'][i] as num?)?.toDouble() ?? 0,
+      ),
+  ];
 }
 
 class HourlyWeather {
@@ -103,10 +159,7 @@ class HourlyWeather {
       HourlyWeather(
         time: _parseTime(json['time'][i] as String),
         isDay: json['is_day'][i] == 1,
-        condition: WeatherCondition.fromCode(
-          json['weather_code'][i] as int,
-          isDay: json['is_day'][i] == 1,
-        ),
+        condition: WeatherCondition.fromCode(json['weather_code'][i] as int),
         temperature: (json['temperature_2m'][i] as num).toDouble(),
         feelsLike: (json['apparent_temperature'][i] as num).toDouble(),
         precipitation: (json['precipitation'][i] as num?)?.toDouble() ?? 0,

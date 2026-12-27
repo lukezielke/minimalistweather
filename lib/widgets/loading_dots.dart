@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+
 /// Loading indicator: three dots fading in and out one after another.
 class LoadingDots extends StatefulWidget {
   const LoadingDots({super.key});
@@ -28,7 +30,7 @@ class _LoadingDotsState extends State<LoadingDots>
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Loading weather',
+      label: AppLocalizations.of(context).loading,
       child: SizedBox(
         width: 64,
         height: 40,

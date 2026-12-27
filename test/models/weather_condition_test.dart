@@ -17,18 +17,11 @@ void main() {
   test('knows every documented code', () {
     for (final MapEntry(key: kind, value: codes) in codes.entries) {
       for (final code in codes) {
-        for (final isDay in [true, false]) {
-          final condition = WeatherCondition.fromCode(code, isDay: isDay);
-          expect(condition.kind, kind, reason: 'code $code');
-          expect(condition.description, isNotEmpty);
-        }
+        final condition = WeatherCondition.fromCode(code);
+        expect(condition.kind, kind, reason: 'code $code');
+        expect(condition.code, code);
       }
     }
-  });
-
-  test('there is no sun at night', () {
-    expect(WeatherCondition.fromCode(0).description, 'Sunny');
-    expect(WeatherCondition.fromCode(0, isDay: false).description, 'Clear');
   });
 
   test('rejects unknown codes', () {

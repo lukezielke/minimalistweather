@@ -85,4 +85,23 @@ void main() {
     expect(hours.first.time, DateTime.utc(2026, 12, 25));
     expect(hours.last.time, DateTime.utc(2026, 12, 25, 23));
   });
+
+  test('reads forecasts that older versions stored', () {
+    final json = weatherJson(today)..remove('minutely_15');
+
+    final weather = Weather.fromJson(json);
+
+    expect(weather.quarters, isEmpty);
+    expect(weather.air, isNull);
+    expect(weather.dayBefore(DateTime.utc(2026, 12, 23, 9)), isNull);
+  });
+
+  test('knows yesterday', () {
+    final weather = weatherOf(weatherJson(DateTime(2026, 12, 22)));
+    final moment = DateTime.utc(2026, 12, 23, 9);
+
+    expect(weather.dayBefore(moment)?.date, DateTime.utc(2026, 12, 22));
+    expect(weather.dayAt(moment).date, DateTime.utc(2026, 12, 23));
+    expect(weather.next24Hours(moment).first.time, moment);
+  });
 }

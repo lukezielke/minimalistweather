@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:developer';
 
 import 'package:http/http.dart' as http;
 
+import '../models/air_quality.dart';
 import '../models/place.dart';
 import '../models/weather.dart';
 import '../models/weather_exception.dart';
@@ -23,19 +25,46 @@ Future<Weather> fetchWeather({
           'weather_code,temperature_2m_max,temperature_2m_min,'
           'apparent_temperature_max,sunrise,sunset,uv_index_max,'
           'precipitation_sum,wind_speed_10m_max,relative_humidity_2m_mean',
+      'minutely_15': 'precipitation',
+      'forecast_minutely_15': '24',
+      // To compare today with yesterday.
+      'past_days': '1',
       'timezone': 'auto',
     }),
   );
   return Weather.fromJson(json);
 }
 
+/// Fetches the air quality and pollen for the same position.
+Future<AirQuality> fetchAirQuality({
+  required double latitude,
+  required double longitude,
+}) async {
+  final json = await _get(
+    Uri.https('air-quality-api.open-meteo.com', '/v1/air-quality', {
+      'latitude': '$latitude',
+      'longitude': '$longitude',
+      'hourly': [
+        'european_aqi',
+        for (final plant in Plant.values) plant.key,
+      ].join(','),
+      'forecast_days': '3',
+      'timezone': 'auto',
+    }),
+  );
+  return AirQuality.fromJson(json['hourly'] as Map<String, dynamic>);
+}
+
 /// Finds cities whose name starts with [name].
-Future<List<Place>> searchPlaces(String name) async {
+Future<List<Place>> searchPlaces(
+  String name, {
+  String languageCode = 'en',
+}) async {
   final json = await _get(
     Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
       'name': name,
       'count': '10',
-      'language': 'en',
+      'language': languageCode,
     }),
   );
   // There is no list at all if nothing was found.
@@ -49,9 +78,8 @@ Future<List<Place>> searchPlaces(String name) async {
 Future<Map<String, dynamic>> _get(Uri url) async {
   final response = await http.get(url).timeout(const Duration(seconds: 15));
   if (response.statusCode != 200) {
-    throw WeatherException(
-      'The weather service is not available (status ${response.statusCode}).',
-    );
+    log('Status ${response.statusCode} from ${url.host}');
+    throw const WeatherException(Failure.serviceDown);
   }
   return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
 }

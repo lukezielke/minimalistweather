@@ -128,9 +128,7 @@ class PlaceWeather extends ChangeNotifier {
     if (_report == null) {
       _error = error is WeatherException
           ? error
-          : const WeatherException(
-              'The weather could not be loaded. Are you online?',
-            );
+          : const WeatherException(Failure.offline);
     }
     notifyListeners();
   }
@@ -143,7 +141,7 @@ class PlaceWeather extends ChangeNotifier {
 
   /// Opens the system settings that can solve the [error].
   Future<void> openSettings() async {
-    final page = _error?.settings;
+    final page = _error?.failure.settings;
     if (page == null) return;
     _openedSettings = true;
     await location.openSettings(page);

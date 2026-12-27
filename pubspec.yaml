@@ -2,7 +2,7 @@ name: minimal_weather
 description: A minimalist weather app.
 publish_to: 'none'
 
-version: 1.0.0
+version: 1.1.0
 
 environment:
   sdk: ^3.13.0
@@ -11,11 +11,14 @@ dependencies:
   clock: ^1.1.2
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   geocoding: ^5.1.0
   geolocator: ^14.2.0
   http: ^1.7.0
   intl: ^0.20.3
   shared_preferences: ^2.5.6
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
@@ -35,6 +38,7 @@ flutter_native_splash:
 
 flutter:
   uses-material-design: true
+  generate: true
   assets:
     - assets/fonts/Newsreader-OFL.txt
   fonts:

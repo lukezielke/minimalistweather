@@ -7,13 +7,16 @@ import 'package:flutter/services.dart';
 import '../models/place.dart';
 import '../models/weather_story.dart';
 import '../services/open_meteo.dart' as open_meteo;
+import '../state/app_settings.dart';
 import '../state/place_weather.dart';
 import '../state/places.dart';
+import '../l10n/app_localizations.dart';
+import '../text/formats.dart';
 import '../theme/sky_palette.dart';
-import '../widgets/format.dart';
 import '../widgets/loading_dots.dart';
 import '../widgets/reveal.dart';
 import '../widgets/sky_page.dart';
+import 'settings_page.dart';
 
 /// Lists the saved cities and finds new ones.
 ///
@@ -23,7 +26,7 @@ class CitiesPage extends StatefulWidget {
     super.key,
     required this.places,
     required this.shown,
-    this.search = open_meteo.searchPlaces,
+    this.search = _search,
   });
 
   final Places places;
@@ -33,6 +36,11 @@ class CitiesPage extends StatefulWidget {
 
   /// Replaced by tests.
   final Future<List<Place>> Function(String name) search;
+
+  static Future<List<Place>> _search(String name) => open_meteo.searchPlaces(
+    name,
+    languageCode: appSettings.value.language.code,
+  );
 
   @override
   State<CitiesPage> createState() => _CitiesPageState();
@@ -111,14 +119,21 @@ class _CitiesPageState extends State<CitiesPage> {
     Navigator.of(context).pop(widget.places.items[index]);
   }
 
+  void _openSettings() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => SettingsPage(palette: _palette)),
+  );
+
+  SkyPalette get _palette {
+    final hours = widget.shown.report?.weather.next24Hours(clock.now());
+    return hours == null
+        ? SkyPalette.neutral
+        : SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final report = widget.shown.report;
-    final hours = report?.weather.next24Hours(clock.now());
     return SkyPage(
-      palette: hours == null
-          ? SkyPalette.neutral
-          : SkyPalette.of(kindOfNext(hours), isDay: hours.first.isDay),
+      palette: _palette,
       child: Builder(builder: _buildContent),
     );
   }
@@ -143,7 +158,10 @@ class _CitiesPageState extends State<CitiesPage> {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text('Cities', style: theme.textTheme.headlineSmall),
+                    child: Text(
+                      AppLocalizations.of(context).cities,
+                      style: theme.textTheme.headlineSmall,
+                    ),
                   ),
                 ),
                 TextButton(
@@ -154,7 +172,7 @@ class _CitiesPageState extends State<CitiesPage> {
                     alignment: Alignment.centerRight,
                     textStyle: theme.textTheme.bodyLarge,
                   ),
-                  child: const Text('Done'),
+                  child: Text(AppLocalizations.of(context).done),
                 ),
               ],
             ),
@@ -167,7 +185,7 @@ class _CitiesPageState extends State<CitiesPage> {
               autocorrect: false,
               style: theme.textTheme.titleMedium,
               decoration: InputDecoration(
-                labelText: 'Search for a city',
+                labelText: AppLocalizations.of(context).searchCity,
                 labelStyle: theme.textTheme.bodyLarge!.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -193,6 +211,7 @@ class _CitiesPageState extends State<CitiesPage> {
                       shown: widget.shown,
                       onRemove: _remove,
                       onUndo: _undoRemove,
+                      onOpenSettings: _openSettings,
                     ),
             ),
           ],
@@ -216,14 +235,14 @@ class _SearchResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final results = this.results;
-    if (failed) return const _Hint('The search failed. Are you online?');
+    if (failed) return _Hint(AppLocalizations.of(context).searchFailed);
     if (results == null) {
       return const Align(
         alignment: Alignment.topCenter,
         child: Reveal(delay: Duration(milliseconds: 600), child: LoadingDots()),
       );
     }
-    if (results.isEmpty) return const _Hint('No city found.');
+    if (results.isEmpty) return _Hint(AppLocalizations.of(context).noCityFound);
     return ListView.builder(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       itemCount: results.length,
@@ -254,12 +273,14 @@ class _SavedCities extends StatelessWidget {
     required this.shown,
     required this.onRemove,
     required this.onUndo,
+    required this.onOpenSettings,
   });
 
   final Places places;
   final PlaceWeather shown;
   final ValueChanged<PlaceWeather> onRemove;
   final VoidCallback onUndo;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +293,25 @@ class _SavedCities extends StatelessWidget {
             bottom: MediaQuery.paddingOf(context).bottom,
           ),
           header: _SavedCity(location, isShown: location == shown),
+          footer: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: TextButton(
+                onPressed: onOpenSettings,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                  alignment: Alignment.centerLeft,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
+                  textStyle: Theme.of(context).textTheme.bodyLarge,
+                ),
+                child: Text(AppLocalizations.of(context).settings),
+              ),
+            ),
+          ),
           itemCount: cities.length,
           // The location is not part of these positions.
           onReorderItem: (from, to) => places.move(from + 1, to + 1),
@@ -324,7 +364,7 @@ class _RemovedCity extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                '$name removed',
+                AppLocalizations.of(context).removed(name),
                 style: theme.textTheme.bodyLarge!.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -337,7 +377,7 @@ class _RemovedCity extends StatelessWidget {
               minimumSize: const Size(48, 48),
               textStyle: theme.textTheme.bodyLarge,
             ),
-            child: const Text('Undo'),
+            child: Text(AppLocalizations.of(context).undo),
           ),
         ],
       ),
@@ -365,16 +405,20 @@ class _SavedCity extends StatelessWidget {
       listenable: weather,
       builder: (context, _) {
         final hours = weather.report?.weather.next24Hours(clock.now());
+        final formats = Formats.of(context);
         final city = weather.city;
         final isLocation = weather.place == null;
         return _Row(
-          title: city ?? 'My location',
+          title: city ?? AppLocalizations.of(context).myLocation,
           subtitle: [
-            if (isLocation && city != null) 'My location',
-            if (hours != null) summarizeNext(hours),
-            if (weather.error != null) 'Not available',
+            if (isLocation && city != null)
+              AppLocalizations.of(context).myLocation,
+            if (hours != null)
+              formats.writer.rain(firstRain(hours), formats.time),
+            if (weather.error != null)
+              AppLocalizations.of(context).notAvailable,
           ].join(' · '),
-          value: hours == null ? '' : formatDegrees(hours.first.temperature),
+          value: hours == null ? '' : formats.degrees(hours.first.temperature),
           isShown: isShown,
           onTap: () => Navigator.of(context).pop(weather),
           onRemove: onRemove,
@@ -460,7 +504,7 @@ class _Row extends StatelessWidget {
           if (onRemove case final onRemove?)
             IconButton(
               onPressed: onRemove,
-              tooltip: 'Remove $title',
+              tooltip: AppLocalizations.of(context).remove(title),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: Icon(Icons.close, size: 18, color: secondary),
             )

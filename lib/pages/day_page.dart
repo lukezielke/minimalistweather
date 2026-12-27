@@ -1,14 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models/weather.dart';
 import '../models/weather_story.dart';
+import '../l10n/app_localizations.dart';
+import '../text/formats.dart';
 import '../theme/sky_palette.dart';
 import '../widgets/chevron.dart';
 import '../widgets/fact_grid.dart';
-import '../widgets/format.dart';
 import '../widgets/hourly_chart.dart';
 import '../widgets/sky_page.dart';
 
@@ -73,6 +73,8 @@ class _DayState extends State<_Day> {
   Widget build(BuildContext context) {
     final _Day(:day, :hours, :city) = widget;
     final picked = _picked;
+    final texts = AppLocalizations.of(context);
+    final formats = Formats.of(context);
     return SkyPage(
       palette: picked == null
           ? SkyPalette.of(kindOfDay(hours))
@@ -94,7 +96,7 @@ class _DayState extends State<_Day> {
               Semantics(
                 header: true,
                 child: _Text(
-                  DateFormat.EEEE().format(day.date),
+                  formats.weekday(day.date),
                   style: (texts) => texts.headlineSmall,
                 ),
               ),
@@ -102,7 +104,7 @@ class _DayState extends State<_Day> {
               _HighAndLow(day),
               const SizedBox(height: 22),
               _Text(
-                describeDay(day, hours),
+                formats.writer.tell(storyOfDay(day, hours)),
                 style: (texts) => texts.headlineMedium,
               ),
               const SizedBox(height: 28),
@@ -113,14 +115,14 @@ class _DayState extends State<_Day> {
               ),
               const SizedBox(height: 28),
               FactGrid([
-                ('Feels like', formatDegrees(day.feelsLikeMax)),
-                ('Wind', '${day.windSpeedMax.round()} km/h'),
-                ('Precipitation', formatMillimetres(day.precipitationSum)),
-                ('Humidity', '${day.humidityMean}%'),
-                ('UV index', '${day.uvIndexMax?.round() ?? '–'}'),
+                (texts.feelsLike, formats.degrees(day.feelsLikeMax)),
+                (texts.wind, formats.speed(day.windSpeedMax)),
+                (texts.precipitation, formats.rain(day.precipitationSum)),
+                (texts.humidity, formats.percent(day.humidityMean)),
+                (texts.uvIndex, '${day.uvIndexMax?.round() ?? '–'}'),
                 (
-                  'Daylight',
-                  '${formatTime(day.sunrise)} – ${formatTime(day.sunset)}',
+                  texts.daylight,
+                  '${formats.time(day.sunrise)} – ${formats.time(day.sunset)}',
                 ),
               ]),
             ],
@@ -154,7 +156,7 @@ class _BackButton extends StatelessWidget {
     final color = theme.colorScheme.onSurfaceVariant;
     return Semantics(
       button: true,
-      label: 'Back to $city',
+      label: AppLocalizations.of(context).backTo(city),
       excludeSemantics: true,
       onTap: () => Navigator.of(context).pop(),
       child: InkWell(
@@ -188,10 +190,11 @@ class _HighAndLow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final high = formatDegrees(day.temperatureMax);
-    final low = formatDegrees(day.temperatureMin);
+    final formats = Formats.of(context);
+    final high = formats.degrees(day.temperatureMax);
+    final low = formats.degrees(day.temperatureMin);
     return Semantics(
-      label: 'High $high, low $low',
+      label: AppLocalizations.of(context).highAndLow(high, low),
       excludeSemantics: true,
       child: FittedBox(
         fit: BoxFit.scaleDown,

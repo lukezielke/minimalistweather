@@ -19,6 +19,10 @@ void main() {
   late _FakeGeocoding geocoding;
   late List<http.Request> requests;
   late int statusCode;
+  late Future<http.Response> Function() airResponse;
+
+  http.Request forecastRequestOf(List<http.Request> requests) =>
+      requests.lastWhere((r) => r.url.host == 'api.open-meteo.com');
 
   setUp(() {
     GeolocatorPlatform.instance = geolocator = _FakeGeolocator();
@@ -26,19 +30,25 @@ void main() {
     GeocodingPlatformFactory.instance = _FakeGeocodingFactory(geocoding);
     requests = [];
     statusCode = 200;
+    airResponse = () async => http.Response(
+      '{"hourly": {"time": ["2026-12-23T00:00"], "european_aqi": [42], '
+      '"birch_pollen": [null]}}',
+      200,
+    );
   });
 
   Future<WeatherReport> load([Place? place]) => http.runWithClient(
     () => loadWeatherReport(place),
     () => MockClient((request) async {
       requests.add(request);
+      if (request.url.host.startsWith('air-quality')) return airResponse();
       final body = jsonEncode(weatherJson(DateTime(2026, 12, 23)));
       return http.Response(body, statusCode);
     }),
   );
 
-  Matcher throwsMessage(String text) => throwsA(
-    isA<WeatherException>().having((e) => e.message, 'message', contains(text)),
+  Matcher throwsFailure(Failure failure) => throwsA(
+    isA<WeatherException>().having((e) => e.failure, 'failure', failure),
   );
 
   test('loads the weather and city at the current position', () async {
@@ -46,9 +56,12 @@ void main() {
 
     expect(await report.city, 'Berlin');
     expect(report.weather.daily, hasLength(7));
-    expect(requests.single.url.host, 'api.open-meteo.com');
-    expect(requests.single.url.queryParameters['latitude'], '52.5');
-    expect(requests.single.url.queryParameters['longitude'], '13.4');
+    expect(forecastRequestOf(requests).url.host, 'api.open-meteo.com');
+    expect(forecastRequestOf(requests).url.queryParameters['latitude'], '52.5');
+    expect(
+      forecastRequestOf(requests).url.queryParameters['longitude'],
+      '13.4',
+    );
   });
 
   test('loads a saved city without using the location', () async {
@@ -57,8 +70,11 @@ void main() {
     final report = await load(tokyo);
 
     expect(await report.city, 'Tokyo');
-    expect(requests.single.url.queryParameters['latitude'], '35.7');
-    expect(requests.single.url.queryParameters['longitude'], '139.7');
+    expect(forecastRequestOf(requests).url.queryParameters['latitude'], '35.7');
+    expect(
+      forecastRequestOf(requests).url.queryParameters['longitude'],
+      '139.7',
+    );
   });
 
   test('falls back to the region outside of cities', () async {
@@ -98,27 +114,25 @@ void main() {
 
   test('explains why the position is not available', () async {
     geolocator.permission = LocationPermission.denied;
-    await expectLater(load(), throwsMessage('permissions are denied'));
+    await expectLater(load(), throwsFailure(Failure.locationDenied));
 
     geolocator.permission = LocationPermission.deniedForever;
-    await expectLater(load(), throwsMessage('system settings'));
+    await expectLater(load(), throwsFailure(Failure.locationBlocked));
 
     geolocator.serviceEnabled = false;
-    await expectLater(load(), throwsMessage('services are disabled'));
+    await expectLater(load(), throwsFailure(Failure.locationOff));
   });
 
-  test('knows which settings help', () async {
-    Matcher throwsSettings(SettingsPage? page) => throwsA(
-      isA<WeatherException>().having((e) => e.settings, 'settings', page),
-    );
-    geolocator.permission = LocationPermission.denied;
-    await expectLater(load(), throwsSettings(null));
+  test('loads the air as well', () async {
+    expect((await load()).weather.air?.hours.single.index, 42);
+  });
 
-    geolocator.permission = LocationPermission.deniedForever;
-    await expectLater(load(), throwsSettings(SettingsPage.app));
+  test('does without the air if it fails or takes long', () async {
+    airResponse = () async => http.Response('', 500);
+    expect((await load()).weather.air, isNull);
 
-    geolocator.serviceEnabled = false;
-    await expectLater(load(), throwsSettings(SettingsPage.location));
+    airResponse = () => Completer<http.Response>().future;
+    expect((await load()).weather.air, isNull);
   });
 
   test('uses the last position only if it is recent', () async {
@@ -127,27 +141,27 @@ void main() {
       time: DateTime.now().subtract(const Duration(minutes: 5)),
     );
     await load();
-    expect(requests.last.url.queryParameters['latitude'], '48.2');
+    expect(forecastRequestOf(requests).url.queryParameters['latitude'], '48.2');
 
     geolocator.last = _position(
       latitude: 48.2,
       time: DateTime.now().subtract(const Duration(minutes: 20)),
     );
     await load();
-    expect(requests.last.url.queryParameters['latitude'], '52.5');
+    expect(forecastRequestOf(requests).url.queryParameters['latitude'], '52.5');
   });
 
   test('gives up if there is no position in time', () async {
     geolocator.error = TimeoutException('no fix');
 
-    await expectLater(load(), throwsMessage('could not be determined'));
+    await expectLater(load(), throwsFailure(Failure.noPosition));
     expect(geolocator.settings?.timeLimit, isNotNull);
   });
 
   test('reports an unavailable weather service', () async {
     statusCode = 503;
 
-    await expectLater(load(), throwsMessage('503'));
+    await expectLater(load(), throwsFailure(Failure.serviceDown));
   });
 }
 

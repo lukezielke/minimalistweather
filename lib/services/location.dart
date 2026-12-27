@@ -11,10 +11,7 @@ const _maxAge = Duration(minutes: 15);
 /// Returns the device's position, asking for permission if necessary.
 Future<Position> determinePosition() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
-    throw const WeatherException(
-      'Location services are disabled.',
-      settings: SettingsPage.location,
-    );
+    throw const WeatherException(Failure.locationOff);
   }
 
   var permission = await Geolocator.checkPermission();
@@ -22,14 +19,10 @@ Future<Position> determinePosition() async {
     permission = await Geolocator.requestPermission();
   }
   if (permission == LocationPermission.denied) {
-    throw const WeatherException('Location permissions are denied.');
+    throw const WeatherException(Failure.locationDenied);
   }
   if (permission == LocationPermission.deniedForever) {
-    throw const WeatherException(
-      'Location permissions are permanently denied. '
-      'You can allow them in the system settings.',
-      settings: SettingsPage.app,
-    );
+    throw const WeatherException(Failure.locationBlocked);
   }
 
   final last = await Geolocator.getLastKnownPosition();
@@ -46,7 +39,7 @@ Future<Position> determinePosition() async {
       ),
     );
   } on TimeoutException {
-    throw const WeatherException('Your location could not be determined.');
+    throw const WeatherException(Failure.noPosition);
   }
 }
 

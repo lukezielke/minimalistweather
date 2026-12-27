@@ -1,14 +1,25 @@
-/// A failure with a [message] that can be shown to the user.
+/// A failure that is explained to the user.
 class WeatherException implements Exception {
-  const WeatherException(this.message, {this.settings});
+  const WeatherException(this.failure);
 
-  final String message;
+  final Failure failure;
+
+  @override
+  String toString() => 'WeatherException: ${failure.name}';
+}
+
+enum Failure {
+  locationOff(settings: SettingsPage.location),
+  locationDenied,
+  locationBlocked(settings: SettingsPage.app),
+  noPosition,
+  serviceDown,
+  offline;
+
+  const Failure({this.settings});
 
   /// Where the user can solve the problem, if that is in the system settings.
   final SettingsPage? settings;
-
-  @override
-  String toString() => 'WeatherException: $message';
 }
 
 enum SettingsPage { location, app }

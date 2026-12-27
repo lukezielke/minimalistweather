@@ -1,0 +1,13 @@
+name: Set up Flutter
+description: Installs Flutter and the packages of the app
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        # Raise this together with the version on your own computer.
+        flutter-version: 3.47.2
+        cache: true
+    - run: flutter pub get --enforce-lockfile
+      shell: bash

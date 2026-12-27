@@ -1,5 +1,7 @@
 # Minimalist Weather
 
+[![CI](https://github.com/lukezielke/minimalistweather/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lukezielke/minimalistweather/actions/workflows/ci.yml)
+
 A minimalist weather app written in Flutter.
 
 <p align="center">
@@ -37,6 +39,10 @@ On Android, the settings page, below the list of cities, also offers a home scre
 
 If you allow it, they follow you while the app is closed. For that, your position is stored within about a kilometre, only on your device, without a backup, and only while one of them is on.
 
+## Download
+
+Get the APK for Android from the [latest release](https://github.com/lukezielke/minimalistweather/releases/latest) and open it on your phone. Android asks once whether your browser or file manager may install apps.
+
 ## Credits
 
 The weather, air quality and city search come from [Open-Meteo](https://open-meteo.com), which needs no API key. The font is [Newsreader](https://github.com/productiontype/Newsreader), under the SIL Open Font License.
@@ -54,6 +60,8 @@ flutter test
 ```
 
 After changing the splash screen settings in `pubspec.yaml`, run `flutter pub run flutter_native_splash:create`.
+
+To release a version, set it in `pubspec.yaml`, for example `1.2.0+10200` (the number after the plus is major × 10000 + minor × 100 + patch), and push it to `main`. Then push the tag `v1.2.0`, and GitHub checks, builds and publishes it.
 
 The labels are in `lib/l10n`, and the sentences about the weather in `lib/text`.
 

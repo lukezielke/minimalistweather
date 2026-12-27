@@ -475,6 +475,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The sun doesn\'t set.'**
   String get sunNeverSets;
+
+  /// No description provided for @widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen widget'**
+  String get widget;
+
+  /// No description provided for @add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// No description provided for @added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get added;
+
+  /// No description provided for @morningMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning message'**
+  String get morningMessage;
+
+  /// No description provided for @on.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get on;
+
+  /// No description provided for @off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get off;
+
+  /// No description provided for @followLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow my location'**
+  String get followLocation;
+
+  /// No description provided for @followLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The widget and the morning message show the last place where you opened the app. To follow you, they need your location all the time, even when the app is closed. It is only used to load the weather, and only stored roughly and on this phone.'**
+  String get followLocationHint;
+
+  /// No description provided for @tapToUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to update'**
+  String get tapToUpdate;
 }
 
 class _AppLocalizationsDelegate

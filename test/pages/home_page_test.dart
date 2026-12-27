@@ -422,6 +422,7 @@ void main() {
       'fahrenheit': true,
       'miles': true,
       'inches': true,
+      'message_minutes': null,
     });
 
     await tester.tap(find.bySemanticsLabel('Zurück'));

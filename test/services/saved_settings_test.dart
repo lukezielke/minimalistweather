@@ -18,6 +18,7 @@ void main() {
       'fahrenheit': false,
       'miles': false,
       'inches': false,
+      'message_minutes': null,
     });
   });
 
@@ -25,6 +26,7 @@ void main() {
     const settings = Settings(
       language: Language.german,
       units: Units(isFahrenheit: true, isInches: true),
+      messageMinutes: 435,
     );
     await writeSettings(settings);
     expect((await readSettings()).toJson(), settings.toJson());

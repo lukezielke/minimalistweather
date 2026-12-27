@@ -214,4 +214,32 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sunNeverSets => 'Die Sonne geht nicht unter.';
+
+  @override
+  String get widget => 'Widget für den Startbildschirm';
+
+  @override
+  String get add => 'Hinzufügen';
+
+  @override
+  String get added => 'Hinzugefügt';
+
+  @override
+  String get morningMessage => 'Nachricht am Morgen';
+
+  @override
+  String get on => 'An';
+
+  @override
+  String get off => 'Aus';
+
+  @override
+  String get followLocation => 'Meinem Standort folgen';
+
+  @override
+  String get followLocationHint =>
+      'Widget und Nachricht zeigen den Ort, an dem du die App zuletzt geöffnet hast. Um dir zu folgen, brauchen sie deinen Standort immer, auch wenn die App geschlossen ist. Er wird nur genutzt, um das Wetter zu laden, und nur ungefähr und auf diesem Handy gespeichert.';
+
+  @override
+  String get tapToUpdate => 'Zum Aktualisieren tippen';
 }

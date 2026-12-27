@@ -21,14 +21,16 @@ String _keyOf(int? id) => 'report_${id ?? 'location'}';
 Future<SavedState> readSavedState() async {
   final places = await readSavedPlaces();
   final ids = [null, for (final place in places) place.id];
-  final reports = await Future.wait(ids.map(_readReport));
+  final reports = await Future.wait(ids.map(readSavedReport));
   return (
     places: places,
     reports: {for (final (i, id) in ids.indexed) id: ?reports[i]},
   );
 }
 
-Future<SavedReport?> _readReport(int? id) async {
+/// Reads the forecast of the place with this [id], or of the current location
+/// if that is null.
+Future<SavedReport?> readSavedReport(int? id) async {
   try {
     final text = await SharedPreferencesAsync().getString(_keyOf(id));
     if (text == null) return null;

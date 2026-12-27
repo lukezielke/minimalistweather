@@ -18,7 +18,11 @@ enum Language {
 
 /// What the user picked on the settings page.
 class Settings {
-  const Settings({this.language = Language.english, this.units = Units.metric});
+  const Settings({
+    this.language = Language.english,
+    this.units = Units.metric,
+    this.messageMinutes,
+  });
 
   factory Settings.fromJson(Map<String, dynamic> json) => Settings(
     language: Language.values.firstWhere(
@@ -30,16 +34,22 @@ class Settings {
       isMiles: json['miles'] == true,
       isInches: json['inches'] == true,
     ),
+    messageMinutes: json['message_minutes'] as int?,
   );
 
   final Language language;
   final Units units;
+
+  /// When the morning message comes, in minutes after midnight. Null if it is
+  /// off.
+  final int? messageMinutes;
 
   Map<String, dynamic> toJson() => {
     'language': language.code,
     'fahrenheit': units.isFahrenheit,
     'miles': units.isMiles,
     'inches': units.isInches,
+    'message_minutes': messageMinutes,
   };
 
   Settings copyWith({
@@ -54,5 +64,9 @@ class Settings {
       isMiles: isMiles ?? units.isMiles,
       isInches: isInches ?? units.isInches,
     ),
+    messageMinutes: messageMinutes,
   );
+
+  Settings withMessage(int? minutes) =>
+      Settings(language: language, units: units, messageMinutes: minutes);
 }

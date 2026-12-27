@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'l10n/app_localizations.dart';
+import 'models/place.dart';
 import 'pages/home_page.dart';
+import 'services/background.dart';
 import 'services/saved_reports.dart';
 import 'services/saved_settings.dart';
 import 'state/app_settings.dart';
@@ -31,6 +33,10 @@ Future<void> main() async {
     onTimeout: () => appSettings.value,
   );
   runApp(WeatherApp(saved: saved, readSaved: () => reading));
+  // The widget may have been added or removed in the meantime.
+  AppLifecycleListener(onResume: syncOutside);
+  appSettings.addListener(syncOutside);
+  syncOutside();
 }
 
 class WeatherApp extends StatelessWidget {
@@ -50,9 +56,18 @@ class WeatherApp extends StatelessWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           debugShowCheckedModeBanner: false,
           theme: SkyPalette.neutral.theme,
-          home: HomePage(saved: saved, readSaved: readSaved),
+          home: HomePage(
+            saved: saved,
+            readSaved: readSaved,
+            writeReport: _writeReport,
+          ),
         ),
       ),
     );
   }
+}
+
+Future<void> _writeReport(Place? place, SavedReport? report) async {
+  await writeSavedReport(place, report);
+  if (place == null) await syncOutside();
 }

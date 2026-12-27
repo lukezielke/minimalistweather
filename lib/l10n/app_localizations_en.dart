@@ -213,4 +213,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sunNeverSets => 'The sun doesn\'t set.';
+
+  @override
+  String get widget => 'Home screen widget';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get added => 'Added';
+
+  @override
+  String get morningMessage => 'Morning message';
+
+  @override
+  String get on => 'On';
+
+  @override
+  String get off => 'Off';
+
+  @override
+  String get followLocation => 'Follow my location';
+
+  @override
+  String get followLocationHint =>
+      'The widget and the morning message show the last place where you opened the app. To follow you, they need your location all the time, even when the app is closed. It is only used to load the weather, and only stored roughly and on this phone.';
+
+  @override
+  String get tapToUpdate => 'Tap to update';
 }

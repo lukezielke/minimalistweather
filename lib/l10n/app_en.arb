@@ -114,5 +114,14 @@
   "lastQuarter": "Last quarter",
   "waningCrescent": "Waning crescent",
   "sunNeverRises": "The sun doesn't rise.",
-  "sunNeverSets": "The sun doesn't set."
+  "sunNeverSets": "The sun doesn't set.",
+  "widget": "Home screen widget",
+  "add": "Add",
+  "added": "Added",
+  "morningMessage": "Morning message",
+  "on": "On",
+  "off": "Off",
+  "followLocation": "Follow my location",
+  "followLocationHint": "The widget and the morning message show the last place where you opened the app. To follow you, they need your location all the time, even when the app is closed. It is only used to load the weather, and only stored roughly and on this phone.",
+  "tapToUpdate": "Tap to update"
 }

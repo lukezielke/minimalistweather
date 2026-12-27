@@ -62,5 +62,14 @@
   "lastQuarter": "Letztes Viertel",
   "waningCrescent": "Abnehmende Sichel",
   "sunNeverRises": "Die Sonne geht nicht auf.",
-  "sunNeverSets": "Die Sonne geht nicht unter."
+  "sunNeverSets": "Die Sonne geht nicht unter.",
+  "widget": "Widget für den Startbildschirm",
+  "add": "Hinzufügen",
+  "added": "Hinzugefügt",
+  "morningMessage": "Nachricht am Morgen",
+  "on": "An",
+  "off": "Aus",
+  "followLocation": "Meinem Standort folgen",
+  "followLocationHint": "Widget und Nachricht zeigen den Ort, an dem du die App zuletzt geöffnet hast. Um dir zu folgen, brauchen sie deinen Standort immer, auch wenn die App geschlossen ist. Er wird nur genutzt, um das Wetter zu laden, und nur ungefähr und auf diesem Handy gespeichert.",
+  "tapToUpdate": "Zum Aktualisieren tippen"
 }

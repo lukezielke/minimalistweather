@@ -64,6 +64,29 @@ enum SkyPalette {
   ThemeData get theme => _themes[this]!;
   SkyColors get colors => _colors[this]!;
 
+  /// By default, its digits would have the size of the temperature.
+  TimePickerThemeData get _timePickerTheme {
+    Color whereSelected(Color selected, Color other) =>
+        WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? selected : other,
+        );
+    final tint = text.withValues(alpha: 0.12);
+    return TimePickerThemeData(
+      backgroundColor: background,
+      hourMinuteTextStyle: _textTheme.displaySmall,
+      hourMinuteColor: whereSelected(tint, Colors.transparent),
+      hourMinuteTextColor: text,
+      timeSelectorSeparatorColor: WidgetStatePropertyAll(text),
+      dayPeriodColor: whereSelected(tint, Colors.transparent),
+      dayPeriodTextColor: text,
+      dayPeriodBorderSide: BorderSide(color: text.withValues(alpha: 0.22)),
+      dialBackgroundColor: text.withValues(alpha: 0.06),
+      dialHandColor: text,
+      dialTextColor: whereSelected(background, text),
+      entryModeIconColor: text,
+    );
+  }
+
   ThemeData _createTheme() {
     final colors =
         ColorScheme.fromSeed(
@@ -84,6 +107,7 @@ enum SkyPalette {
       textTheme: _textTheme.apply(bodyColor: text, displayColor: text),
       splashFactory: NoSplash.splashFactory,
       highlightColor: text.withValues(alpha: 0.06),
+      timePickerTheme: _timePickerTheme,
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: text,
         selectionColor: text.withValues(alpha: 0.2),

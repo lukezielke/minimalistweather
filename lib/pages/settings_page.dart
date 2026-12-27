@@ -1,9 +1,13 @@
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/settings.dart';
+import '../services/background.dart';
 import '../state/app_settings.dart';
+import '../text/formats.dart';
 import '../theme/sky_palette.dart';
 import '../widgets/chevron.dart';
 import '../widgets/sky_page.dart';
@@ -90,6 +94,10 @@ class SettingsPage extends StatelessWidget {
                 appSettings.value.copyWith(isInches: isInches),
               ),
             ),
+            if (hasOutside) ...[
+              const SizedBox(height: 36),
+              const _OutsideSettings(),
+            ],
             const SizedBox(height: 36),
             _Row(
               texts.weatherCredit,
@@ -115,6 +123,112 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The widget, the morning message, and whether they follow the user.
+class _OutsideSettings extends StatefulWidget {
+  const _OutsideSettings();
+
+  @override
+  State<_OutsideSettings> createState() => _OutsideSettingsState();
+}
+
+class _OutsideSettingsState extends State<_OutsideSettings> {
+  late final AppLifecycleListener _lifecycleListener;
+  OutsideStatus _status = (
+    hasWidget: false,
+    canNotify: false,
+    followsLocation: false,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // The user may come back from the home screen or the system settings.
+    _lifecycleListener = AppLifecycleListener(onResume: _readStatus);
+    _readStatus();
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  Future<void> _readStatus() async {
+    try {
+      final status = await readOutsideStatus();
+      if (mounted) setState(() => _status = status);
+    } catch (error, stackTrace) {
+      log('No status', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _pickTime(int? current) async {
+    final minutes = current ?? 7 * 60;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+    );
+    if (time == null || !await askToNotify()) return;
+    await changeSettings(
+      appSettings.value.withMessage(time.hour * 60 + time.minute),
+    );
+    await _readStatus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final (:hasWidget, :canNotify, :followsLocation) = _status;
+    // Without the permission, there are no messages.
+    final minutes = canNotify ? SettingsScope.of(context).messageMinutes : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Row(
+          texts.widget,
+          value: hasWidget ? texts.added : texts.add,
+          onTap: addWidget,
+        ),
+        _Choice(
+          texts.morningMessage,
+          options: {
+            false: texts.off,
+            true: minutes == null
+                ? texts.on
+                : Formats.of(
+                    context,
+                  ).time(DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60)),
+          },
+          selected: minutes != null,
+          onSelected: (isOn) => isOn
+              ? _pickTime(minutes)
+              : changeSettings(appSettings.value.withMessage(null)),
+        ),
+        if (hasWidget || minutes != null) ...[
+          _Choice(
+            texts.followLocation,
+            options: {false: texts.off, true: texts.on},
+            selected: followsLocation,
+            onSelected: (isOn) async {
+              if (isOn == followsLocation) return;
+              await (isOn ? askToFollowLocation() : openAppSettings());
+              await _readStatus();
+            },
+          ),
+          const SizedBox(height: 14),
+          Text(
+            texts.followLocationHint,
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -197,9 +311,12 @@ class _Choice<T> extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.text, {required this.onTap});
+  const _Row(this.text, {this.value, required this.onTap});
 
   final String text;
+
+  /// Shown on the right.
+  final String? value;
   final VoidCallback onTap;
 
   @override
@@ -220,7 +337,23 @@ class _Row extends StatelessWidget {
           child: Row(
             spacing: 14,
             children: [
-              Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
+              Expanded(
+                // The value moves below the text if that is large.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 14,
+                  children: [
+                    Text(text, style: theme.textTheme.bodyLarge),
+                    if (value case final value?)
+                      Text(
+                        value,
+                        style: theme.textTheme.bodyLarge!.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               const Chevron(AxisDirection.right),
             ],
           ),

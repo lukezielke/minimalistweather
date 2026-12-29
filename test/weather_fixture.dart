@@ -1,5 +1,6 @@
 import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather.dart';
+import 'package:minimal_weather/models/weather_warning.dart';
 
 const vienna = Place(
   id: 1,
@@ -32,6 +33,7 @@ Map<String, dynamic> weatherJson(
   double windSpeed = 12,
   double? windGusts = 20,
   double? windDirection = 270,
+  List<WeatherWarning>? warnings,
   double uvIndex = 0.8,
   double precipitation = 1.2,
   Map<int, double> temperaturesMax = const {},
@@ -81,8 +83,53 @@ Map<String, dynamic> weatherJson(
       'time': <String>[],
       'precipitation': <num>[],
     },
+    'warnings': ?warnings?.map((warning) => warning.toJson()).toList(),
   };
 }
+
+/// An alert as the Bright Sky API returns it.
+Map<String, dynamic> alertJson({
+  int code = 52,
+  String severity = 'moderate',
+  required String onset,
+  required String? expires,
+  String eventDe = 'STURMBÖEN',
+  String headlineDe = 'Amtliche WARNUNG vor STURMBÖEN',
+  String responseType = 'prepare',
+  String descriptionDe = 'Es treten Sturmböen auf.',
+}) => {
+  'event_code': code,
+  'severity': severity,
+  'response_type': responseType,
+  'effective': onset,
+  'onset': onset,
+  'expires': expires,
+  'event_en': 'gale-force gusts',
+  'event_de': eventDe,
+  'headline_de': headlineDe,
+  'description_en': 'There is a risk of gale-force gusts (level 2 of 4).',
+  'description_de': descriptionDe,
+  'instruction_en': 'Secure free-standing objects.',
+  'instruction_de': null,
+};
+
+/// A warning that is shown, between two times in UTC.
+WeatherWarning warningOf(
+  DateTime start,
+  DateTime? end, {
+  int code = 52,
+  String severity = 'moderate',
+  String descriptionDe = '',
+}) => WeatherWarning.fromAlert(
+  alertJson(
+    code: code,
+    severity: severity,
+    onset: start.toIso8601String(),
+    expires: end?.toIso8601String(),
+    descriptionDe: descriptionDe,
+  ),
+  loadedAt: start,
+)!;
 
 /// The hours in [ranges], from inclusive to exclusive, all with [code].
 Map<int, int> during(int code, List<(int, int)> ranges) => {

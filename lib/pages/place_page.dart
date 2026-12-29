@@ -10,6 +10,7 @@ import '../models/weather.dart';
 import '../models/weather_exception.dart';
 import '../models/weather_report.dart';
 import '../models/weather_story.dart';
+import '../models/weather_warning.dart';
 import '../state/place_weather.dart';
 import '../l10n/app_localizations.dart';
 import '../text/formats.dart';
@@ -21,6 +22,7 @@ import '../widgets/hourly_chart.dart';
 import '../widgets/reveal.dart';
 import '../widgets/sky_arc.dart';
 import 'day_page.dart';
+import 'warnings_page.dart';
 
 /// The weather at one place: now, and further down the days ahead.
 class PlacePage extends StatefulWidget {
@@ -385,6 +387,20 @@ class _ReportState extends State<_Report> {
     );
   }
 
+  void _openWarnings() {
+    final weather = widget.report.weather;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => WarningsPage(
+          palette: SkyPalette.ofNext(widget.hours),
+          weather: weather,
+          warnings: warningsFrom(weather.warnings ?? const [], clock.now()),
+          city: widget.city,
+        ),
+      ),
+    );
+  }
+
   void _openDay(List<DailyWeather> days, int index) {
     final weather = widget.report.weather;
     var day = days[index];
@@ -428,7 +444,6 @@ class _ReportState extends State<_Report> {
 
   @override
   Widget build(BuildContext context) {
-    final formats = Formats.of(context);
     final weather = widget.report.weather;
     final now = clock.now();
     final hours = widget.hours;
@@ -461,13 +476,12 @@ class _ReportState extends State<_Report> {
                     child: _Now(
                       header: widget.header,
                       temperature: hours.first.temperature,
-                      story: formats.writer.tell(
-                        storyOfNext(
-                          weather,
-                          now,
-                          loadedAt: widget.report.loadedAt,
-                        ),
+                      story: storyOfNext(
+                        weather,
+                        now,
+                        loadedAt: widget.report.loadedAt,
                       ),
+                      onOpenWarnings: _openWarnings,
                       outdatedSince: widget.outdatedSince,
                       fadesIn: widget.fadesIn,
                       isAtTop: _isAtTop,
@@ -529,6 +543,7 @@ class _Now extends StatelessWidget {
     required this.header,
     required this.temperature,
     required this.story,
+    required this.onOpenWarnings,
     required this.outdatedSince,
     required this.fadesIn,
     required this.isAtTop,
@@ -537,7 +552,8 @@ class _Now extends StatelessWidget {
 
   final Widget header;
   final double temperature;
-  final String story;
+  final Story story;
+  final VoidCallback onOpenWarnings;
   final DateTime? outdatedSince;
   final bool fadesIn;
   final ValueNotifier<bool> isAtTop;
@@ -547,6 +563,10 @@ class _Now extends StatelessWidget {
   Widget build(BuildContext context) {
     final formats = Formats.of(context);
     final texts = Theme.of(context).textTheme;
+    final warning = switch (story.extra) {
+      final OfficialWarning warning => warning,
+      _ => null,
+    };
     return SafeArea(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -579,7 +599,17 @@ class _Now extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: _gapBelowTemperature),
-                      _ChangingText(story, style: texts.headlineLarge),
+                      _ChangingText(
+                        warning == null
+                            ? formats.writer.tell(story)
+                            : formats.writer.outlook(story.outlook),
+                        style: texts.headlineLarge,
+                      ),
+                      if (warning != null)
+                        _WarningLink(
+                          formats.writer.extra(warning),
+                          onTap: onOpenWarnings,
+                        ),
                     ],
                   ),
                 ),
@@ -613,6 +643,37 @@ class _Now extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An official warning, which opens the page with all of them.
+class _WarningLink extends StatelessWidget {
+  const _WarningLink(this.text, {required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Row(
+          spacing: 14,
+          children: [
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+            ),
+            const Chevron(AxisDirection.right),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Text that fades over when it changes.

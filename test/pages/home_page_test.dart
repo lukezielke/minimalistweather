@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:minimal_weather/models/place.dart';
 import 'package:minimal_weather/models/weather_exception.dart';
 import 'package:minimal_weather/models/weather_report.dart';
+import 'package:minimal_weather/models/weather_warning.dart';
 import 'package:minimal_weather/pages/home_page.dart';
 import 'package:minimal_weather/services/saved_reports.dart';
 import 'package:minimal_weather/state/app_settings.dart';
@@ -31,13 +32,19 @@ void main() {
     storedReports = {};
   });
 
-  WeatherReport report(String city) => WeatherReport(
-    city: Future.value(city),
-    weather: weatherOf(
-      weatherJson(now, codes: during(63, [(16, 22)]), dailyCodes: {3: 0}),
-    ),
-    loadedAt: now,
-  );
+  WeatherReport report(String city, {List<WeatherWarning>? warnings}) =>
+      WeatherReport(
+        city: Future.value(city),
+        weather: weatherOf(
+          weatherJson(
+            now,
+            codes: during(63, [(16, 22)]),
+            dailyCodes: {3: 0},
+            warnings: warnings,
+          ),
+        ),
+        loadedAt: now,
+      );
 
   Future<void> writeReport(Place? place, SavedReport? report) async {
     if (report == null) {
@@ -112,6 +119,72 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
+
+  group('official warnings', () {
+    final warning = warningOf(
+      DateTime.utc(2026, 12, 23, 10),
+      DateTime.utc(2026, 12, 23, 18),
+    );
+    final line = find.textContaining('Warning: gale-force gusts until six');
+
+    Future<void> load(WidgetTester tester, WeatherReport report) async {
+      loads.last.result.complete(report);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> reloadWithoutWarnings(WidgetTester tester, String city) async {
+      now = now.add(const Duration(hours: 1));
+      await resumeApp(tester);
+      await load(tester, report(city));
+    }
+
+    testHomePage('replace the advice and open their page', (tester) async {
+      await load(tester, report('Berlin', warnings: [warning]));
+      expect(
+        find.text('Cloudy for now. Rain from four until ten.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('umbrella'), findsNothing);
+
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+      expect(find.text('Gale-force gusts'), findsOneWidget);
+      expect(
+        find.text('Level 2 of 4\nWednesday, 10:00 – 18:00'),
+        findsOneWidget,
+      );
+      expect(find.text('Secure free-standing objects.'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Back to Berlin'));
+      await tester.pumpAndSettle();
+      expect(line, findsOneWidget);
+    });
+
+    testHomePage('stay until they are over if updating fails', (tester) async {
+      await load(tester, report('Berlin', warnings: [warning]));
+      await reloadWithoutWarnings(tester, 'Berlin');
+      expect(line, findsOneWidget);
+
+      now = DateTime.utc(2026, 12, 23, 18);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(line, findsNothing);
+    });
+
+    testHomePage('do not move along to another city', (tester) async {
+      await load(tester, report('Berlin', warnings: [warning]));
+      await reloadWithoutWarnings(tester, 'Hamburg');
+      expect(line, findsNothing);
+    });
+
+    testHomePage('disappear if they were withdrawn', (tester) async {
+      await load(tester, report('Berlin', warnings: [warning]));
+      now = now.add(const Duration(hours: 1));
+      await resumeApp(tester);
+      await load(tester, report('Berlin', warnings: const []));
+      expect(line, findsNothing);
+    });
+  });
 
   group('current location', () {
     double opacityOf(WidgetTester tester, String text) => tester

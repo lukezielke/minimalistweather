@@ -8,7 +8,7 @@ import '../models/weather_story.dart';
 import '../l10n/app_localizations.dart';
 import '../text/formats.dart';
 import '../theme/sky_palette.dart';
-import '../widgets/chevron.dart';
+import '../widgets/back_to.dart';
 import '../widgets/fact_grid.dart';
 import '../widgets/hourly_chart.dart';
 import '../widgets/sky_arc.dart';
@@ -117,7 +117,7 @@ class _Day extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _BackButton(city),
+            BackTo(city),
             const SizedBox(height: 14),
             Semantics(
               header: true,
@@ -157,43 +157,6 @@ class _Day extends StatelessWidget {
             const SizedBox(height: 28),
             SkyArc(SunPath.ofDay(day)),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BackButton extends StatelessWidget {
-  const _BackButton(this.city);
-
-  final String city;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      label: AppLocalizations.of(context).backTo(city),
-      excludeSemantics: true,
-      onTap: () => Navigator.of(context).pop(),
-      child: InkWell(
-        onTap: () => Navigator.of(context).pop(),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Chevron(AxisDirection.left, color: color),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  city,
-                  style: theme.textTheme.bodyLarge!.copyWith(color: color),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

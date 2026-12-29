@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/place.dart';
 import '../models/weather_exception.dart';
 import '../models/weather_report.dart';
+import '../models/weather_warning.dart';
 import '../services/location.dart' as location;
 import '../services/saved_reports.dart';
 
@@ -86,11 +87,12 @@ class PlaceWeather extends ChangeNotifier {
       notifyListeners();
     }
     try {
+      final last = _report?.weather.warnings;
       final report = await _loadReport(place);
       if (_disposed) return false;
       _report = report;
       _updateFailed = false;
-      _showCity(report);
+      _showCity(report, last);
       notifyListeners();
       return true;
     } catch (error, stackTrace) {
@@ -100,9 +102,21 @@ class PlaceWeather extends ChangeNotifier {
     }
   }
 
-  Future<void> _showCity(WeatherReport report) async {
+  Future<void> _showCity(
+    WeatherReport report,
+    List<WeatherWarning>? lastWarnings,
+  ) async {
     final city = await report.city;
     if (_disposed || _report != report) return;
+    // Warnings that couldn't be updated stay until they are over, but only
+    // where they belong.
+    if (report.weather.warnings == null && city == (this.city ?? '')) {
+      _report = WeatherReport(
+        city: report.city,
+        weather: report.weather.copyWith(warnings: lastWarnings),
+        loadedAt: report.loadedAt,
+      );
+    }
     _city = city.isEmpty ? null : city;
     notifyListeners();
     save();

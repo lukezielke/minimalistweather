@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minimal_weather/models/settings.dart';
+import 'package:minimal_weather/models/weather_warning.dart';
 import 'package:minimal_weather/services/saved_reports.dart';
 import 'package:minimal_weather/text/outside_content.dart';
 import 'package:minimal_weather/text/units.dart';
@@ -13,6 +14,7 @@ void main() {
     DateTime loadedAt, {
     String city = 'Berlin',
     Duration utcOffset = Duration.zero,
+    List<WeatherWarning>? warnings,
   }) => (
     city: city,
     weather: weatherOf(
@@ -21,10 +23,37 @@ void main() {
         utcOffset: utcOffset,
         codes: during(63, [(16, 22)]),
         temperatures: {16: 4.4},
+        warnings: warnings,
       ),
     ),
     loadedAt: loadedAt,
   );
+
+  test('the widget and the message pass on warnings while they apply', () {
+    final loadedAt = DateTime.utc(2026, 12, 23, 5);
+    final withWarning = report(
+      loadedAt,
+      warnings: [
+        warningOf(
+          DateTime.utc(2026, 12, 23, 4),
+          DateTime.utc(2026, 12, 23, 14),
+        ),
+      ],
+    );
+    final hours =
+        widgetContentOf(withWarning, const Settings())['hours'] as List;
+    expect(hours[0]['text'], contains('Warning: gale-force gusts until two'));
+    expect(hours[0]['short_text'], isNot(contains('Warning')));
+    expect(hours[8]['text'], contains('Warning'));
+    expect(hours[9]['text'], isNot(contains('Warning')));
+
+    final message = nextMessageOf(
+      withWarning,
+      const Settings(messageMinutes: 7 * 60),
+      DateTime(2026, 12, 23, 6),
+    );
+    expect(message!.body, contains('Warning: gale-force gusts until two'));
+  });
 
   group('the widget', () {
     final loadedAt = DateTime.utc(2026, 12, 23, 12, 40);

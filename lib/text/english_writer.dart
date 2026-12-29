@@ -1,6 +1,7 @@
 import '../models/air_quality.dart';
 import '../models/weather_condition.dart';
 import '../models/weather_story.dart';
+import '../models/weather_warning.dart';
 import 'story_writer.dart';
 
 class EnglishWriter extends StoryWriter {
@@ -48,6 +49,9 @@ class EnglishWriter extends StoryWriter {
 
   @override
   String extra(Extra extra) => switch (extra) {
+    OfficialWarning(:final warning) =>
+      '${warning.level > 2 ? 'Severe warning' : 'Warning'}: '
+          '${this.warning(warning)}${_period(extra)}.',
     StormWarning() => 'Stay indoors if you can.',
     FeelsCold(:final temperature) =>
       'It feels like ${_degrees(units.temperature(temperature))}, '
@@ -120,6 +124,51 @@ class EnglishWriter extends StoryWriter {
         '${rain.from == null ? 'until' : 'to'} ${format(until)}',
     ].join(' ');
   }
+
+  String _period(OfficialWarning warning) => [
+    if (warning.warning.aboveMetres case final metres?) ' above $metres metres',
+    if (warning.from case final from?) ' from ${_time(from)}',
+    if (warning.until case final until?) ' until ${_time(until)}',
+    if (warning.untilDay case final day?)
+      ' until ${const [
+        ...['Monday', 'Tuesday', 'Wednesday', 'Thursday'],
+        ...['Friday', 'Saturday', 'Sunday'],
+      ][day.weekday - 1]}',
+  ].join();
+
+  @override
+  String warning(WeatherWarning warning) => switch (warning.code) {
+    33 || 34 || 36 || 38 || 91 => 'strong thunderstorms',
+    40 || 42 || 44 || 46 || 48 || 92 => 'severe thunderstorms',
+    41 || 45 || 49 || 93 || 95 || 96 => 'extreme thunderstorms',
+    52 => 'gale-force gusts',
+    53 => 'storm-force gusts',
+    54 => 'violent storm gusts',
+    55 => 'hurricane-force gusts',
+    56 => 'extreme hurricane-force gusts',
+    61 => 'heavy rain',
+    62 => 'very heavy rain',
+    63 => 'persistent rain',
+    64 => 'heavy persistent rain',
+    65 => 'extreme persistent rain',
+    66 => 'extremely heavy rain',
+    71 => 'snowfall',
+    72 => 'heavy snowfall',
+    73 => 'extremely heavy snowfall',
+    74 => 'snowdrifts',
+    75 => 'heavy snowdrifts',
+    76 => 'extreme snowdrifts',
+    82 => 'severe frost',
+    84 => 'slippery roads',
+    85 => 'black ice',
+    86 => 'extreme black ice',
+    87 => 'very slippery roads',
+    88 => 'thaw',
+    89 => 'heavy thaw',
+    247 => 'heat',
+    248 => 'extreme heat',
+    _ => warning.texts['en']?.event.toLowerCase() ?? '',
+  };
 
   @override
   String wind(double degrees) {

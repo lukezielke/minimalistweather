@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minimal_weather/services/saved_places.dart';
 import 'package:minimal_weather/services/saved_reports.dart';
@@ -14,6 +16,10 @@ void main() {
     utcOffset: const Duration(hours: 9),
     codes: during(95, [(3, 9)]),
     temperatures: {5: -3.7},
+    warnings: [
+      warningOf(DateTime.utc(2026, 12, 23, 17), DateTime.utc(2026, 12, 24)),
+      warningOf(DateTime.utc(2026, 12, 23, 17), null, code: 84),
+    ],
   );
   // The API has no values for some hours and days.
   (json['hourly']['precipitation_probability'] as List)[7] = null;
@@ -27,6 +33,20 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  test('reads forecasts from before 1.3', () async {
+    final old = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
+    old.remove('warnings');
+    for (final part in ['hourly', 'daily']) {
+      (old[part] as Map).removeWhere(
+        (key, _) => '$key'.contains('gusts') || '$key'.contains('direction'),
+      );
+    }
+    final weather = weatherOf(old);
+    expect(weather.warnings, isNull);
+    expect(weather.hourly.first.windGusts, isNull);
+    expect(weather.daily.first.windDirection, isNull);
   });
 
   test('starts empty', () async {

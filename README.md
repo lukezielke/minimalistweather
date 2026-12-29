@@ -23,6 +23,8 @@ The first screen shows only the temperature and the weather in one or two senten
 
 Scroll down for the next 24 hours. Slide along the curve, and the background fades to the weather of that hour.
 
+In Germany, the first screen also tells about official warnings, such as gales or icy roads. Tap one to read what the Deutscher Wetterdienst says. The app only checks about once an hour in the background and doesn't send an alarm, so it can't replace a warning app such as NINA.
+
 Below are the days ahead, today's details, and an arc with the sun by day or the moon in its current phase by night. Tap a day to see all about it.
 
 Swipe sideways to switch between your location and your saved cities. Tap the name of the city to add or remove some, and hold one to move it. They are only stored on your device, together with their last forecast, which is shown right away until a new one has loaded.
@@ -45,7 +47,7 @@ Get the APK for Android from the [latest release](https://github.com/lukezielke/
 
 ## Credits
 
-The weather, air quality and city search come from [Open-Meteo](https://open-meteo.com), which needs no API key. The font is [Newsreader](https://github.com/productiontype/Newsreader), under the SIL Open Font License.
+The weather, air quality and city search come from [Open-Meteo](https://open-meteo.com), which needs no API key. The official warnings come from the [Deutscher Wetterdienst](https://www.dwd.de) through [Bright Sky](https://brightsky.dev), which is only asked for places in or near Germany, with the position rounded to about a kilometre. The font is [Newsreader](https://github.com/productiontype/Newsreader), under the SIL Open Font License.
 
 ## Development
 

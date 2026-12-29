@@ -1,6 +1,7 @@
 import 'air_quality.dart';
 import 'weather.dart';
 import 'weather_condition.dart';
+import 'weather_warning.dart';
 import 'wet_spell.dart';
 
 // This file decides what is worth saying about the weather. How it is said is
@@ -139,6 +140,17 @@ sealed class Extra {
   const Extra();
 }
 
+/// An official [warning]. [from] is null if it already applies. [until] is null
+/// if no end is in sight, or if it is only known as [untilDay], because it is
+/// further away than tomorrow.
+class OfficialWarning extends Extra {
+  const OfficialWarning(this.warning, {this.from, this.until, this.untilDay});
+  final WeatherWarning warning;
+  final SpokenTime? from;
+  final SpokenTime? until;
+  final DateTime? untilDay;
+}
+
 class StormWarning extends Extra {
   const StormWarning();
 }
@@ -225,6 +237,7 @@ Story storyOfNext(
         (isFresh ? _outlookOfMinutes(weather, moment, hours, spells) : null) ??
         _outlookOfHours(hours, spells),
     extra:
+        _officialWarning(weather, moment) ??
         _severeExtra(wetKind, now.feelsLike) ??
         ((air?.isPoorNow ?? false) ? const PoorAir() : null) ??
         _skyExtra(
@@ -434,6 +447,53 @@ double? strongestGust(Iterable<HourlyWeather> hours) => hours
     .map((hour) => hour.windGusts)
     .nonNulls
     .fold(null, (a, b) => a == null || b > a ? b : a);
+
+/// The most important warning that applies within twelve hours.
+OfficialWarning? _officialWarning(Weather weather, DateTime moment) {
+  final soon = moment.add(const Duration(hours: 12));
+  final warnings = warningsFrom(weather.warnings ?? const [], moment);
+  final warning = warnings
+      .where((warning) => warning.start.isBefore(soon))
+      .firstOrNull;
+  if (warning == null) return null;
+
+  final now = weather.localTime(moment);
+  // Full hours, rather a bit too long than too short.
+  DateTime hourOf(DateTime t) => DateTime.utc(t.year, t.month, t.day, t.hour);
+  final start = hourOf(weather.localTime(warning.start));
+  final from = start.isAfter(now)
+      ? _spoken(start, now: now, isStart: true)
+      : null;
+  // The next warning may take over where this one ends.
+  var end = warning.end;
+  final sameKind =
+      warnings.where((other) => other.code == warning.code).toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+  for (final other in sameKind) {
+    if (end == null) break;
+    if (other.start.isAfter(end)) continue;
+    final otherEnd = other.end;
+    if (otherEnd == null || otherEnd.isAfter(end)) end = otherEnd;
+  }
+  if (end == null) return OfficialWarning(warning, from: from);
+
+  final until = hourOf(
+    weather.localTime(end).add(const Duration(minutes: 59, seconds: 59)),
+  );
+  // Midnight belongs to the day before it.
+  final last = until.subtract(const Duration(minutes: 1));
+  final today = DateTime.utc(now.year, now.month, now.day);
+  final lastDay = DateTime.utc(last.year, last.month, last.day);
+  final days = lastDay.difference(today).inDays;
+  if (days > 1 || days == 1 && until.hour == 0) {
+    return OfficialWarning(warning, from: from, untilDay: lastDay);
+  }
+  return OfficialWarning(
+    warning,
+    from: from,
+    until: _spoken(until, now: now, after: from?.time),
+  );
+}
 
 /// Compares today with yesterday. Late in the day, tomorrow is more
 /// interesting.

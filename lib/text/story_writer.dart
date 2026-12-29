@@ -1,4 +1,5 @@
 import '../models/weather_condition.dart';
+import '../models/weather_warning.dart';
 import '../models/weather_story.dart';
 import 'english_writer.dart';
 import 'german_writer.dart';
@@ -21,6 +22,9 @@ abstract class StoryWriter {
 
   String outlook(Outlook outlook);
   String extra(Extra extra);
+
+  /// Names what [warning] is about, for the middle of a sentence.
+  String warning(WeatherWarning warning);
 
   /// Names wind that comes from [degrees], such as "North-west wind".
   String wind(double degrees);

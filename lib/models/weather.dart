@@ -1,5 +1,6 @@
 import 'air_quality.dart';
 import 'weather_condition.dart';
+import 'weather_warning.dart';
 
 /// A forecast as returned by the Open-Meteo API.
 ///
@@ -13,6 +14,7 @@ class Weather {
     required this.daily,
     this.quarters = const [],
     this.air,
+    this.warnings,
     this.isSouthern = false,
   });
 
@@ -30,18 +32,27 @@ class Weather {
       final Map<String, dynamic> air => AirQuality.fromJson(air),
       _ => null,
     },
+    warnings: switch (json['warnings']) {
+      final List<dynamic> warnings => [
+        for (final warning in warnings)
+          WeatherWarning.fromJson(warning as Map<String, dynamic>),
+      ],
+      _ => null,
+    },
     isSouthern:
         json['is_southern'] as bool? ?? (json['latitude'] as num? ?? 0) < 0,
   );
 
-  Weather withAir(AirQuality? air) => Weather(
-    utcOffset: utcOffset,
-    hourly: hourly,
-    daily: daily,
-    quarters: quarters,
-    air: air,
-    isSouthern: isSouthern,
-  );
+  Weather copyWith({AirQuality? air, List<WeatherWarning>? warnings}) =>
+      Weather(
+        utcOffset: utcOffset,
+        hourly: hourly,
+        daily: daily,
+        quarters: quarters,
+        air: air ?? this.air,
+        warnings: warnings ?? this.warnings,
+        isSouthern: isSouthern,
+      );
 
   /// The same format as [Weather.fromJson] reads, to store the forecast.
   Map<String, dynamic> toJson() => {
@@ -53,6 +64,7 @@ class Weather {
       'precipitation': [for (final quarter in quarters) quarter.precipitation],
     },
     'air': ?air?.toJson(),
+    'warnings': ?warnings?.map((warning) => warning.toJson()).toList(),
     'is_southern': isSouthern,
   };
 
@@ -69,6 +81,9 @@ class Weather {
 
   /// Null if it couldn't be loaded.
   final AirQuality? air;
+
+  /// Official warnings, only for Germany. Null if they couldn't be loaded.
+  final List<WeatherWarning>? warnings;
 
   /// Whether the location is south of the equator.
   final bool isSouthern;

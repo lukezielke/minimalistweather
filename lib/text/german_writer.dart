@@ -1,6 +1,7 @@
 import '../models/air_quality.dart';
 import '../models/weather_condition.dart';
 import '../models/weather_story.dart';
+import '../models/weather_warning.dart';
 import 'story_writer.dart';
 
 class GermanWriter extends StoryWriter {
@@ -52,6 +53,9 @@ class GermanWriter extends StoryWriter {
 
   @override
   String extra(Extra extra) => switch (extra) {
+    OfficialWarning(:final warning) =>
+      '${warning.level > 2 ? 'Unwetterwarnung' : 'Warnung'}: '
+          '${this.warning(warning)}${_height(warning)}${_period(extra)}.',
     StormWarning() => 'Bleib am besten drinnen.',
     FeelsCold(:final temperature) =>
       'Gefühlt ${_degrees(units.temperature(temperature))} Grad, '
@@ -137,6 +141,73 @@ class GermanWriter extends StoryWriter {
   String _andDry(Sky sky) => switch (sky.kind) {
     WeatherKind.clear || WeatherKind.partlyCloudy => ' und trocken',
     _ => ', aber trocken',
+  };
+
+  String _height(WeatherWarning warning) => switch (warning.aboveMetres) {
+    final metres? => ' oberhalb von $metres Metern',
+    null => '',
+  };
+
+  String _period(OfficialWarning warning) {
+    final day = switch (warning.untilDay) {
+      final day? => const [
+        ...['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag'],
+        ...['Freitag', 'Samstag', 'Sonntag'],
+      ][day.weekday - 1],
+      null => null,
+    };
+    final until = warning.until;
+    final from = warning.from;
+    if (from == null) {
+      if (day != null) return ' bis $day';
+      return until == null ? '' : ' bis ${_day(until)}${_time(until)}';
+    }
+    if (day != null) return ' ab ${_day(from)}${_time(from)} bis $day';
+    // "Von 20 bis 3 Uhr", but "ab 20 Uhr bis morgen 18 Uhr".
+    return until == null || _day(until).isEmpty
+        ? ' ${_day(from)}${_range(from, until)}'
+        : ' ab ${_day(from)}${_time(from)} bis ${_day(until)}${_time(until)}';
+  }
+
+  @override
+  String warning(WeatherWarning warning) => switch (warning.code) {
+    33 || 34 || 36 || 38 || 91 => 'starke Gewitter',
+    40 || 42 || 44 || 46 || 48 || 92 => 'schwere Gewitter',
+    41 || 45 || 49 || 93 || 95 || 96 => 'extreme Gewitter',
+    52 => 'Sturmböen',
+    53 => 'schwere Sturmböen',
+    54 => 'orkanartige Böen',
+    55 => 'Orkanböen',
+    56 => 'extreme Orkanböen',
+    61 => 'Starkregen',
+    62 => 'heftiger Starkregen',
+    63 => 'Dauerregen',
+    64 => 'ergiebiger Dauerregen',
+    65 => 'extrem ergiebiger Dauerregen',
+    66 => 'extrem heftiger Starkregen',
+    71 => 'Schneefall',
+    72 => 'starker Schneefall',
+    73 => 'extrem starker Schneefall',
+    74 => 'Schneeverwehungen',
+    75 => 'starke Schneeverwehungen',
+    76 => 'extreme Schneeverwehungen',
+    82 => 'strenger Frost',
+    84 => 'Glätte',
+    85 => 'Glatteis',
+    86 => 'extremes Glatteis',
+    87 => 'markante Glätte',
+    88 => 'Tauwetter',
+    89 => 'starkes Tauwetter',
+    247 => 'Hitze',
+    248 => 'extreme Hitze',
+    // The DWD writes these in capitals.
+    _ =>
+      (warning.texts['de']?.event ?? '')
+          .split(' ')
+          .map((word) {
+            return capitalize(word.toLowerCase());
+          })
+          .join(' '),
   };
 
   @override

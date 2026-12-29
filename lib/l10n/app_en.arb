@@ -95,7 +95,7 @@
   "notAvailable": "Not available",
   "settings": "Settings",
   "weatherCredit": "Weather data by Open-Meteo.com",
-  "otherCredits": "Air quality and pollen from Copernicus (CAMS). City search with GeoNames.",
+  "otherCredits": "Official warnings from Deutscher Wetterdienst through Bright Sky, only for Germany. Air quality and pollen from Copernicus (CAMS). City search with GeoNames.",
   "gusts": "Gusts {speed}",
   "@gusts": {
     "placeholders": {
@@ -104,6 +104,23 @@
       }
     }
   },
+  "warningLevel": "Level {level} of 4",
+  "@warningLevel": {
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "warningFrom": "From {time}",
+  "@warningFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "warningSource": "Source: Deutscher Wetterdienst",
   "licences": "Licences",
   "locationOff": "Location services are disabled.",
   "locationDenied": "The app may not use your location.",

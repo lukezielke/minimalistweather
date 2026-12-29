@@ -20,6 +20,7 @@ void main() {
   late List<http.Request> requests;
   late int statusCode;
   late Future<http.Response> Function() airResponse;
+  late Future<http.Response> Function() alertResponse;
 
   http.Request forecastRequestOf(List<http.Request> requests) =>
       requests.lastWhere((r) => r.url.host == 'api.open-meteo.com');
@@ -30,6 +31,7 @@ void main() {
     GeocodingPlatformFactory.instance = _FakeGeocodingFactory(geocoding);
     requests = [];
     statusCode = 200;
+    alertResponse = () async => http.Response('{"alerts": []}', 200);
     airResponse = () async => http.Response(
       '{"hourly": {"time": ["2026-12-23T00:00"], "european_aqi": [42], '
       '"birch_pollen": [null]}}',
@@ -42,6 +44,7 @@ void main() {
     () => MockClient((request) async {
       requests.add(request);
       if (request.url.host.startsWith('air-quality')) return airResponse();
+      if (request.url.host == 'api.brightsky.dev') return alertResponse();
       final body = jsonEncode(weatherJson(DateTime(2026, 12, 23)));
       return http.Response(body, statusCode);
     }),
@@ -133,6 +136,71 @@ void main() {
 
     airResponse = () => Completer<http.Response>().future;
     expect((await load()).weather.air, isNull);
+  });
+
+  group('warnings', () {
+    http.Request? alertRequest() => requests
+        .where((request) => request.url.host == 'api.brightsky.dev')
+        .firstOrNull;
+    const place = Place(
+      id: 3,
+      name: 'Potsdam',
+      region: '',
+      latitude: 52.39886,
+      longitude: 13.06566,
+    );
+
+    test('are loaded with a rough position', () async {
+      alertResponse = () async => http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'alerts': [
+              alertJson(
+                onset: '2026-12-23T18:00:00+01:00',
+                expires: '2026-12-24T03:00:00+01:00',
+              ),
+              alertJson(
+                code: 51,
+                severity: 'minor',
+                onset: '2026-12-23T18:00:00+01:00',
+                expires: '2026-12-24T03:00:00+01:00',
+              ),
+            ],
+          }),
+        ),
+        200,
+      );
+
+      final warning = (await load(place)).weather.warnings!.single;
+
+      expect(warning.texts['de']!.event, 'STURMBÖEN');
+      expect(warning.start, DateTime.utc(2026, 12, 23, 17));
+      expect(alertRequest()!.url.queryParameters, {
+        'lat': '52.40',
+        'lon': '13.07',
+      });
+    });
+
+    test('are not asked for far from Germany', () async {
+      expect((await load(tokyo)).weather.warnings, isEmpty);
+      expect(alertRequest(), isNull);
+    });
+
+    test('are empty just across the border', () async {
+      alertResponse = () async => http.Response('{"detail": ""}', 404);
+      expect((await load(place)).weather.warnings, isEmpty);
+    });
+
+    test('are unknown if they fail or take long', () async {
+      alertResponse = () async => http.Response('', 500);
+      expect((await load(place)).weather.warnings, isNull);
+
+      alertResponse = () async => http.Response('<html>', 200);
+      expect((await load(place)).weather.warnings, isNull);
+
+      alertResponse = () => Completer<http.Response>().future;
+      expect((await load(place)).weather.warnings, isNull);
+    });
   });
 
   test('uses the last position only if it is recent', () async {

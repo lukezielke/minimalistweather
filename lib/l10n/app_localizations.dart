@@ -359,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @otherCredits.
   ///
   /// In en, this message translates to:
-  /// **'Air quality and pollen from Copernicus (CAMS). City search with GeoNames.'**
+  /// **'Official warnings from Deutscher Wetterdienst through Bright Sky, only for Germany. Air quality and pollen from Copernicus (CAMS). City search with GeoNames.'**
   String get otherCredits;
 
   /// No description provided for @gusts.
@@ -367,6 +367,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gusts {speed}'**
   String gusts(String speed);
+
+  /// No description provided for @warningLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level} of 4'**
+  String warningLevel(int level);
+
+  /// No description provided for @warningFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {time}'**
+  String warningFrom(String time);
+
+  /// No description provided for @warningSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: Deutscher Wetterdienst'**
+  String get warningSource;
 
   /// No description provided for @licences.
   ///

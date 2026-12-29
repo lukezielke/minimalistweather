@@ -160,18 +160,18 @@ Future<void> _load() async {
   final stored = await _readPosition();
   final position = await _findPosition() ?? stored;
   if (position == null) return;
-  final weather = await fetchWeatherAndAir(
-    position.latitude,
-    position.longitude,
-  );
+  var weather = await fetchAllWeather(position.latitude, position.longitude);
   final loadedAt = clock.now();
   var city = await fetchCityName(
     position.latitude,
     position.longitude,
     locale: appSettings.value.language.locale,
   );
-  if (city.isEmpty && position == stored) {
-    city = (await readSavedReport(null))?.city ?? '';
+  final last = await readSavedReport(null);
+  if (city.isEmpty && position == stored) city = last?.city ?? '';
+  // Warnings that couldn't be updated stay until they are over.
+  if (weather.warnings == null && city == last?.city) {
+    weather = weather.copyWith(warnings: last?.weather.warnings);
   }
   await _savePosition(position);
   await writeSavedReport(null, (

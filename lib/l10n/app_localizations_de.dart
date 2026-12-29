@@ -154,12 +154,25 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get otherCredits =>
-      'Luftqualität und Pollen von Copernicus (CAMS). Städtesuche mit GeoNames.';
+      'Amtliche Warnungen vom Deutschen Wetterdienst über Bright Sky, nur für Deutschland. Luftqualität und Pollen von Copernicus (CAMS). Städtesuche mit GeoNames.';
 
   @override
   String gusts(String speed) {
     return 'Böen $speed';
   }
+
+  @override
+  String warningLevel(int level) {
+    return 'Stufe $level von 4';
+  }
+
+  @override
+  String warningFrom(String time) {
+    return 'Ab $time';
+  }
+
+  @override
+  String get warningSource => 'Quelle: Deutscher Wetterdienst';
 
   @override
   String get licences => 'Lizenzen';

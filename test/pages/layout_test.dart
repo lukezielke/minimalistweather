@@ -36,6 +36,17 @@ void main() {
             dailyCodes: {1: 96},
             temperatures: {13: -22},
             feelsLike: -28,
+            windSpeed: 88,
+            windGusts: 133,
+            windDirection: 315,
+            warnings: [
+              warningOf(
+                DateTime.utc(2026, 12, 23, 20),
+                DateTime.utc(2026, 12, 25, 18),
+                code: 56,
+                severity: 'extreme',
+              ),
+            ],
           ),
         );
 
@@ -59,6 +70,22 @@ void main() {
                 ),
               ),
             ),
+          );
+          await tester.pumpAndSettle();
+
+          final warning = find.textContaining(
+            language == Language.german
+                ? 'Unwetterwarnung: extreme Orkanböen'
+                : 'Severe warning: extreme hurricane-force gusts',
+          );
+          await tester.ensureVisible(warning);
+          await tester.pumpAndSettle();
+          // Very large text is taller than the screen.
+          await tester.tapAt(tester.getTopLeft(warning) + const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(find.text(texts.warningSource), findsOneWidget);
+          await tester.tap(
+            find.bySemanticsLabel(texts.backTo('Llanfairpwllgwyngyll')),
           );
           await tester.pumpAndSettle();
 

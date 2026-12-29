@@ -232,6 +232,7 @@ Story storyOfNext(
               .take(12)
               .map((hour) => hour.windSpeed)
               .reduce((a, b) => a > b ? a : b),
+          windGusts: strongestGust(hours.take(12)),
           uvIndex: now.isDay && now.time.hour < 16 ? today.uvIndexMax : null,
         ) ??
         (air?.highPollen == null ? null : HighPollen(air!.highPollen!)) ??
@@ -249,7 +250,11 @@ Story storyOfDay(DailyWeather day, List<HourlyWeather> hours) {
           spells.isEmpty ? null : _mainKind(spells),
           day.feelsLikeMax,
         ) ??
-        _skyExtra(windSpeed: day.windSpeedMax, uvIndex: day.uvIndexMax),
+        _skyExtra(
+          windSpeed: day.windSpeedMax,
+          windGusts: day.windGustsMax,
+          uvIndex: day.uvIndexMax,
+        ),
   );
 }
 
@@ -414,11 +419,21 @@ Extra? _severeExtra(WeatherKind? wet, double feelsLike) {
   return null;
 }
 
-Extra? _skyExtra({required double windSpeed, required double? uvIndex}) {
-  if (windSpeed >= 40) return const StrongWind();
+Extra? _skyExtra({
+  required double windSpeed,
+  required double? windGusts,
+  required double? uvIndex,
+}) {
+  if (windSpeed >= 40 || (windGusts ?? 0) >= 60) return const StrongWind();
   if ((uvIndex ?? 0) >= 6) return const StrongSun();
   return null;
 }
+
+/// The strongest gust in [hours], or null if it is unknown.
+double? strongestGust(Iterable<HourlyWeather> hours) => hours
+    .map((hour) => hour.windGusts)
+    .nonNulls
+    .fold(null, (a, b) => a == null || b > a ? b : a);
 
 /// Compares today with yesterday. Late in the day, tomorrow is more
 /// interesting.

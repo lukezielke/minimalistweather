@@ -20,11 +20,12 @@ Future<Weather> fetchWeather({
       'hourly':
           'temperature_2m,apparent_temperature,precipitation,'
           'precipitation_probability,relative_humidity_2m,wind_speed_10m,'
-          'weather_code,is_day',
+          'wind_gusts_10m,wind_direction_10m,weather_code,is_day',
       'daily':
           'weather_code,temperature_2m_max,temperature_2m_min,'
           'apparent_temperature_max,sunrise,sunset,uv_index_max,'
-          'precipitation_sum,wind_speed_10m_max,relative_humidity_2m_mean',
+          'precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,'
+          'wind_direction_10m_dominant,relative_humidity_2m_mean',
       'minutely_15': 'precipitation',
       'forecast_minutely_15': '24',
       // To compare today with yesterday.

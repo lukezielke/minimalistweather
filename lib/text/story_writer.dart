@@ -22,6 +22,9 @@ abstract class StoryWriter {
   String outlook(Outlook outlook);
   String extra(Extra extra);
 
+  /// Names wind that comes from [degrees], such as "North-west wind".
+  String wind(double degrees);
+
   /// Names the weather of an hour or day, such as "Light rain".
   String condition(WeatherCondition condition, {bool isDay = true});
 
@@ -37,7 +40,11 @@ abstract class StoryWriter {
   );
 }
 
-String capitalize(String text) => text[0].toUpperCase() + text.substring(1);
+String capitalize(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
+/// The index of the closest of eight directions, clockwise from north.
+int directionIndex(double degrees) => (degrees / 45).round() % 8;
 
 /// Rounds [minutes] to what somebody would say: five minutes up to three
 /// quarters of an hour, then half hours. The second value is the number of

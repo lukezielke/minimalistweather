@@ -121,6 +121,15 @@ class EnglishWriter extends StoryWriter {
     ].join(' ');
   }
 
+  @override
+  String wind(double degrees) {
+    final direction = const [
+      ...['North', 'North-east', 'East', 'South-east'],
+      ...['South', 'South-west', 'West', 'North-west'],
+    ][directionIndex(degrees)];
+    return '$direction wind';
+  }
+
   String _sky(Sky sky) => switch (sky.kind) {
     WeatherKind.clear => sky.isDay ? 'sunny' : 'clear',
     WeatherKind.partlyCloudy => 'partly cloudy',

@@ -143,6 +143,8 @@ class HourlyWeather {
     required this.precipitationProbability,
     required this.humidity,
     required this.windSpeed,
+    this.windGusts,
+    this.windDirection,
   });
 
   final DateTime time;
@@ -163,6 +165,13 @@ class HourlyWeather {
   /// In kilometres per hour.
   final double windSpeed;
 
+  /// In kilometres per hour. Versions before 1.3 didn't store this and the
+  /// direction.
+  final double? windGusts;
+
+  /// Where the wind comes from, in degrees clockwise from north.
+  final double? windDirection;
+
   static List<HourlyWeather> listFromJson(Map<String, dynamic> json) => [
     for (var i = 0; i < (json['time'] as List).length; i++)
       HourlyWeather(
@@ -175,6 +184,8 @@ class HourlyWeather {
         precipitationProbability: json['precipitation_probability'][i] as int?,
         humidity: (json['relative_humidity_2m'][i] as num).round(),
         windSpeed: (json['wind_speed_10m'][i] as num).toDouble(),
+        windGusts: (json['wind_gusts_10m']?[i] as num?)?.toDouble(),
+        windDirection: (json['wind_direction_10m']?[i] as num?)?.toDouble(),
       ),
   ];
 
@@ -190,6 +201,8 @@ class HourlyWeather {
     ],
     'relative_humidity_2m': [for (final hour in hours) hour.humidity],
     'wind_speed_10m': [for (final hour in hours) hour.windSpeed],
+    'wind_gusts_10m': [for (final hour in hours) hour.windGusts],
+    'wind_direction_10m': [for (final hour in hours) hour.windDirection],
   };
 }
 
@@ -206,6 +219,8 @@ class DailyWeather {
     required this.precipitationSum,
     required this.windSpeedMax,
     required this.humidityMean,
+    this.windGustsMax,
+    this.windDirection,
   });
 
   /// Midnight at the start of the day.
@@ -226,6 +241,10 @@ class DailyWeather {
   /// In kilometres per hour.
   final double windSpeedMax;
 
+  /// Like the values of an hour.
+  final double? windGustsMax;
+  final double? windDirection;
+
   /// In percent.
   final int humidityMean;
 
@@ -243,6 +262,9 @@ class DailyWeather {
         precipitationSum:
             (json['precipitation_sum'][i] as num?)?.toDouble() ?? 0,
         windSpeedMax: (json['wind_speed_10m_max'][i] as num).toDouble(),
+        windGustsMax: (json['wind_gusts_10m_max']?[i] as num?)?.toDouble(),
+        windDirection: (json['wind_direction_10m_dominant']?[i] as num?)
+            ?.toDouble(),
         humidityMean: (json['relative_humidity_2m_mean'][i] as num).round(),
       ),
   ];
@@ -258,6 +280,8 @@ class DailyWeather {
     'uv_index_max': [for (final day in days) day.uvIndexMax],
     'precipitation_sum': [for (final day in days) day.precipitationSum],
     'wind_speed_10m_max': [for (final day in days) day.windSpeedMax],
+    'wind_gusts_10m_max': [for (final day in days) day.windGustsMax],
+    'wind_direction_10m_dominant': [for (final day in days) day.windDirection],
     'relative_humidity_2m_mean': [for (final day in days) day.humidityMean],
   };
 }

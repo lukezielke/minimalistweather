@@ -139,6 +139,15 @@ class GermanWriter extends StoryWriter {
     _ => ', aber trocken',
   };
 
+  @override
+  String wind(double degrees) {
+    final direction = const [
+      ...['Nord', 'Nordost', 'Ost', 'Südost'],
+      ...['Süd', 'Südwest', 'West', 'Nordwest'],
+    ][directionIndex(degrees)];
+    return '${direction}wind';
+  }
+
   String _wet(Wet wet) =>
       wet.isLittle ? 'etwas ${_noun(wet.kind)}' : _noun(wet.kind);
 

@@ -44,6 +44,7 @@
   "settings": "Einstellungen",
   "weatherCredit": "Wetterdaten von Open-Meteo.com",
   "otherCredits": "Luftqualität und Pollen von Copernicus (CAMS). Städtesuche mit GeoNames.",
+  "gusts": "Böen {speed}",
   "licences": "Lizenzen",
   "locationOff": "Der Standort ist ausgeschaltet.",
   "locationDenied": "Die App darf deinen Standort nicht verwenden.",

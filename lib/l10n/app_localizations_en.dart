@@ -157,6 +157,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Air quality and pollen from Copernicus (CAMS). City search with GeoNames.';
 
   @override
+  String gusts(String speed) {
+    return 'Gusts $speed';
+  }
+
+  @override
   String get licences => 'Licences';
 
   @override

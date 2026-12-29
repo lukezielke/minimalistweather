@@ -437,6 +437,7 @@ void main() {
     );
     expect(find.text('Donnerstag'), findsOneWidget);
     expect(find.text('50°'), findsOneWidget);
+    expect(find.text('Westwind'), findsOneWidget);
     expect(find.text('7 mph'), findsOneWidget);
     expect(find.text('0,05 in'), findsOneWidget);
   });

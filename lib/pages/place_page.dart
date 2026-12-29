@@ -723,16 +723,26 @@ class _Ahead extends StatelessWidget {
           const SizedBox(height: 44),
           _Title(texts.today),
           FactGrid([
-            (
+            Fact(
               texts.highLow,
               '${formats.degrees(today.temperatureMax)} / '
-                  '${formats.degrees(today.temperatureMin)}',
+              '${formats.degrees(today.temperatureMin)}',
             ),
-            (texts.feelsLike, formats.degrees(current.feelsLike)),
-            (texts.wind, formats.speed(current.windSpeed)),
-            (texts.humidity, formats.percent(current.humidity)),
-            (texts.precipitation, formats.rain(today.precipitationSum)),
-            (texts.uvIndex, '${today.uvIndexMax?.round() ?? '–'}'),
+            Fact(texts.feelsLike, formats.degrees(current.feelsLike)),
+            windFact(
+              texts,
+              formats,
+              current.windSpeed,
+              direction: current.windDirection,
+              gusts: strongestGust(
+                hours.where(
+                  (hour) => DateUtils.isSameDay(hour.time, today.date),
+                ),
+              ),
+            ),
+            Fact(texts.humidity, formats.percent(current.humidity)),
+            Fact(texts.precipitation, formats.rain(today.precipitationSum)),
+            Fact(texts.uvIndex, '${today.uvIndexMax?.round() ?? '–'}'),
           ]),
           const SizedBox(height: 28),
           SkyArc(

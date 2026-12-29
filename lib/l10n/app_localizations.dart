@@ -362,6 +362,12 @@ abstract class AppLocalizations {
   /// **'Air quality and pollen from Copernicus (CAMS). City search with GeoNames.'**
   String get otherCredits;
 
+  /// No description provided for @gusts.
+  ///
+  /// In en, this message translates to:
+  /// **'Gusts {speed}'**
+  String gusts(String speed);
+
   /// No description provided for @licences.
   ///
   /// In en, this message translates to:

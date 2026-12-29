@@ -96,6 +96,14 @@
   "settings": "Settings",
   "weatherCredit": "Weather data by Open-Meteo.com",
   "otherCredits": "Air quality and pollen from Copernicus (CAMS). City search with GeoNames.",
+  "gusts": "Gusts {speed}",
+  "@gusts": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
   "licences": "Licences",
   "locationOff": "Location services are disabled.",
   "locationDenied": "The app may not use your location.",
